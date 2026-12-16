@@ -35,9 +35,9 @@
 | Prefill 速度（pp16384） | 3215 ± 636 | 3235 ± 481 | 0（噪声内） |
 | 草稿接受率（draft accept） | 70.6 / 92.6 / 64.3 % | 69.3 / 92.3 / 64.8 % | 不变 |
 
-- 收益来源是**容量**：5060 把 6.6 GiB 专家从 CPU 内存接走（RAM 占比 80% → 66%），不是带宽；
-  P2P 真实启用（`peer access: 2 of 2 ordered pairs enabled`），但 PCIe PHB 拓扑下带宽不是瓶颈；
-  prefill 无收益，长 prompt 仍主要在主卡上跑
+- 收益来自两件事叠加：**容量**（5060 把 6.6 GiB 专家从主机内存接走，RAM 占比 80%→66%）+ **P2P 直连访问**
+  （5070 Ti 读 5060 上的专家时 GPU→GPU 直达、不用先 DMA 到主机内存再转主卡，链路更短延迟更低；
+  `peer access: 2 of 2 ordered pairs enabled`）；prefill 无收益（计算密集），收益在解码
 - 代价：加载慢 ~9 s（41.1 → 47.2 GiB）
 - 注意：bench 时未起 vision sidecar，5060 全量给 peer；实际服务里 vision 占 1.77 GiB，
   真实服务收益会小于上表
