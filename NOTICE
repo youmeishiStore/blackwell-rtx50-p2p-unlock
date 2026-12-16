@@ -1,0 +1,86 @@
+NOTICE
+
+This repository documents an nvdriver (clean-room NVIDIA driver) setup on
+Blackwell and distributes a compiled kernel module as a GitHub Release
+asset. This file covers attribution and licensing for that module.
+
+
+== Kernel module — Release asset: nvidia_rs-k7.3.0-9-generic.ko ==
+
+The nvidia_rs.ko in the Release is a compiled derivative of:
+
+  Project    : nvdriver/nvdriver — https://github.com/nvdriver/nvdriver
+  Copyright  : (c) 2026 QuixiAI / Eric Hartford
+  Base       : PR #1549, head da0aac20f (R620 620.85.02 Blackwell profile)
+
+  Local modifications (not yet upstreamed):
+    - Added RTX 5060 (10de:2f06, GB205) product entry + CHIPS
+      (arch 27, impl 10) tuple; recomputed PRODUCT_INDEX
+    - Raised kernel-module stack-frame audit threshold 1024 -> 1152
+      (gcc 15.3 codegen; fixed upstream in nvdriver #1550)
+
+    Full diff of these local changes: patches/nvdriver-blackwell-local.patch
+    (applies to nvdriver da0aac20f via `git apply` / `patch -p1`).
+
+  License: nvdriver's LICENSE is MIT (c) 2026 QuixiAI / Eric Hartford; its
+  kernel C shim declares GPL (see upstream NOTICE.txt). The compiled module is
+  therefore distributed under a DUAL MIT/GPL license — you may redistribute it
+  under the terms of either the MIT License or the GNU GPL, at your choice.
+  The MIT text is reproduced below for the MIT option.
+
+  --- nvdriver MIT License ---
+
+  MIT License
+
+  Copyright (c) 2026 QuixiAI / Eric Hartford
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+  --- end MIT ---
+
+  This repository does NOT redistribute any NVIDIA proprietary component
+  (GSP firmware, libcuda). Obtain / patch those yourself from NVIDIA packages:
+  see docs/01-install.md (firmware extraction) and docs/02-p2p.md (libcuda
+  patch). No NVIDIA binary is shipped here.
+
+
+== Referenced third-party work (linked, not redistributed) ==
+
+  The docs link to the following external work. We reference and credit it;
+  we do not copy or redistribute their code/content in this repository.
+
+  1. patch-libcuda-p2p.py — by aikitoria
+     Repo  : https://github.com/aikitoria/open-gpu-kernel-modules
+     Note  : a fork of the open-gpu-kernel-modules project (the upstream
+             NVIDIA open-gpu-kernel-modules is MIT-licensed; this fork's
+             license field reports "Other"). Used to patch a personal copy
+             of libcuda for P2P — see docs/02-p2p.md. Not bundled here.
+
+  2. "How to enable P2P on NVIDIA GPUs" — by Cinderella-Man
+     Repo  : https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus
+     License: MIT
+     Note  : procedure/guide referenced in docs/02-p2p.md. Not bundled.
+
+  (nvdriver/nvdriver attribution is covered in the kernel-module section above.)
+
+
+== Repository content (README, docs/, LICENSE, this file) ==
+
+  Licensed under the MIT License — see LICENSE.
+  Copyright (c) 2026 youmeishiStore.
