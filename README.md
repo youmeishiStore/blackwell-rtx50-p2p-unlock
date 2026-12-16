@@ -60,6 +60,18 @@
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
 - libcuda P2P 补丁脚本：[aikitoria patch-libcuda-p2p.py](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)（写给 620.85.02）
 
+## Credits & Acknowledgements · 致谢
+
+本文档由 [CodingHoo](https://github.com/youmeishiStore) 独立整理与编写。本记录的完成大量依托以下项目、作者与社区讨论，在此致谢：
+
+- **nvdriver/nvdriver** — © QuixiAI / Eric Hartford（MIT）。本仓库主体的 clean-room Rust NVIDIA 驱动（`nvidia_rs.ko`）；特别感谢 [PR #1549](https://github.com/nvdriver/nvdriver/pull/1549) 带来的 Blackwell / GB20x（R620 620.85.02）支持，让两张卡得以点亮。
+- **aikitoria** — [patch-libcuda-p2p.py](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)，击穿 libcuda「跨架构拒绝」、让 P2P 得以开通的关键补丁（该仓库是 NVIDIA open-gpu-kernel-modules 的 fork，上游 MIT 许可）。
+- **Cinderella-Man** — [how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)（MIT），P2P 开通指南，本仓库排障路线的主要参考。
+- **NVIDIA** — 原驱动厂商与 [open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) 开源项目；620.85.02 `.run` 安装包（GB20x GSP 固件由其提取）。
+- **nvdriver 上游社区** — [#25](https://github.com/nvdriver/nvdriver/issues/25) 等 issue 里关于「libcuda 拒绝跨架构 peer access」的排查与讨论，为定位根因指了路。
+
+基准测试用到的工具与模型（非本仓库依赖，仅用于产出数据）：**basalt** 推理服务（v0.8.0）、**Qwen** 系列模型（Qwen4-35B-A3B、Qwen3.8-Flash-Next，阿里巴巴）。
+
 ## 免责声明
 
 - 这是**非官方内核驱动的替代方案**，实验性质：内核升级会导致模块失联（未注册 DKMS）；
