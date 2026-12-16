@@ -15,6 +15,15 @@
 
 两卡拓扑为 **PHB**（经 CPU 桥，无 NVLink）；CPU 为 Ryzen 7 5700X（无核显，显示必须靠 DG1）。
 
+**开通 P2P 的硬件条件**（插槽布线是硬前提，软件补丁救不了布线）：
+
+- 主板必须支持 PCIe 拆分，能引出**两个独立、直连 CPU 的 x16 插槽**。本机 5070 Ti / 5060 分别挂在
+  CPU 根端口 `00:03.1` / `00:03.2` 下（`nvidia-smi topo -m` 显示 PHB），这是能开通 P2P 的拓扑基础
+- **走南桥 / PCH 的插槽开不了 GPU P2P**——芯片组侧是共享上行链路，不是 GPU 间 peer-to-peer 的直连路由；
+  卡插在那类槽位上，P2P 建不起来
+- 消费级 GeForce 没有 NVLink 兜底，P2P 全靠 PCIe 布线——插卡前先用 `lspci -t` / `nvidia-smi topo -m`
+  确认两张卡都挂在 CPU 直连根端口下
+
 ## 关键结果
 
 - 两张卡都被 nvdriver 识别并绑定，GSP-RM 正常启动；`nvidia-smi` 用户态（620.85.02）直接可用
