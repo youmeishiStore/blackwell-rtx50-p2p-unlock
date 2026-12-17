@@ -22,6 +22,26 @@ The nvidia_rs.ko in the Release is a compiled derivative of:
     Full diff of these local changes: patches/nvdriver-blackwell-local.patch
     (applies to nvdriver da0aac20f via `git apply` / `patch -p1`).
 
+
+== Current DKMS build — kernel 7.3.0-15-generic (not a GitHub Release asset) ==
+
+The current local DKMS module source documented in docs/01-install.md is a
+derivative of:
+
+  Project    : nvdriver/nvdriver — https://github.com/nvdriver/nvdriver
+  Copyright  : (c) 2026 QuixiAI / Eric Hartford
+  Base       : origin/master 297b1eeaa + cherry-picks from PR #1549
+                 d3436cc17 (GB202..GB207 class DBs)
+                 e92b06152 (256-byte GSP_FMC_BOOT_PARAMS, GB20x GMCAPI)
+                 da0aac20f (R620 GB20x WPR2/heap/PMU/FRTS)
+               + post-580 RTX 5060 overlay e729fdc05 (PR #1810)
+
+  The only local overlay diff relative to that base is:
+    patches/nvdriver-issue-1764-post-580-overlay.patch
+  (PR #1549 commits are fetched/cherry-picked from upstream; the overlay adds
+  POST_580_PRODUCTS, POST_580_CHIPS, runtime_chip_admitted, and the
+  KernelGpu::prepare admission hook without modifying abi/hardware fixtures.)
+
   License: nvdriver's LICENSE is MIT (c) 2026 QuixiAI / Eric Hartford; its
   kernel C shim declares GPL (see upstream NOTICE.txt). The compiled module is
   therefore distributed under a DUAL MIT/GPL license — you may redistribute it

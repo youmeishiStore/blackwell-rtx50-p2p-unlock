@@ -1,6 +1,6 @@
 # Blackwell RTX50 Series Heterogeneous P2P-Unlock · RTX50系显卡异构（5070ti+5060）GPU P2P解锁
 
-> Ubuntu 26.10 异构双卡实装、P2P 开通与双卡推理实测记录（2026-12-16）。把官方 NVIDIA 内核驱动换成
+> Ubuntu 26.10 异构双卡实装、P2P 开通与双卡推理实测记录（2026-12-16/17）。把官方 NVIDIA 内核驱动换成
 > [nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（clean-room Rust 实现，`nvidia_rs.ko`），
 > 点亮两张**异构** Blackwell 卡（GB203 的 RTX 5070 Ti + GB205 的 RTX 5060）做 headless 计算，并打通**跨芯片** PCIe P2P（stock libcuda 按架构拒绝，需打补丁），
 > 最后用 basalt 做了单卡 vs 双卡 peer 的推理基准（P2P 真实启用，收益以容量为主）。
@@ -10,7 +10,7 @@
 | 设备 | PCI ID | 芯片 | 角色 |
 |---|---|---|---|
 | RTX 5070 Ti（GALAX，VBIOS 98.03.3B.40.EB，16 GiB） | `10de:2c05` | GB203 | 计算主卡 |
-| RTX 5060（GALAX `1b4c:2294`，VBIOS 98.05.5F.00.C7，8 GiB） | `10de:2f06` | GB205 | 计算辅卡（**需本地补设备表**） |
+| RTX 5060（GALAX `1b4c:2294`，VBIOS 98.05.5F.00.C7，8 GiB） | `10de:2f06` | GB205 | 计算辅卡（**post-580 overlay 支持**） |
 | Intel DG1（独立亮机卡） | `8086:4908` | — | 显示器（i915） |
 
 两卡拓扑为 **PHB**（经 CPU 桥，无 NVLink）；CPU 为 Ryzen 7 5700X（无核显，显示必须靠 DG1）。
@@ -27,7 +27,9 @@
 ## 关键结果
 
 - 两张卡都被 nvdriver 识别并绑定，GSP-RM 正常启动；`nvidia-smi` 用户态（620.85.02）直接可用
-- RTX 5060（`10de:2f06`）不在上游设备表里 → 本地补丁后识别（已上报上游 [nvdriver/nvdriver#1764](https://github.com/nvdriver/nvdriver/issues/1764)）
+- 当前驱动基线（2026-12-17）：最新 master `297b1eeaa` + cherry-pick PR #1549 的 3 个 R620/GB20x 提交（`d3436cc17`、`e92b06152`、`da0aac20f`）+ RTX 5060 post-580 overlay（`e729fdc05`）；DKMS 管理，内核 `7.3.0-15-generic` 上重启后自动加载
+- RTX 5060（`10de:2f06`）不在 580.178.04 设备表里 → 按上游 #1764 要求用 post-580 overlay（`POST_580_PRODUCTS` / `POST_580_CHIPS` / `runtime_chip_admitted`）支持；上游 issue [#1764](https://github.com/nvdriver/nvdriver/issues/1764)，PR [#1810](https://github.com/nvdriver/nvdriver/pull/1810)
+- NVENC / NVDEC 在 5060 上正常：15s 1080p H.264 ffmpeg NVDEC 硬解、h264_nvenc 硬编、NVDEC→NVENC 转码均通过；更新后的 `cuda_nvdec_nvenc_bitstream_parity` 为 `passed:true`；basalt qwen4 视频输入也可用（FFmpeg 8 shared libs）
 - PCIe P2P 打通：`cuDeviceCanAccessPeer` 0→1、`cuCtxEnablePeerAccess` 217→0、VMM parity / cyclic read stress 全过
 - basalt 双卡 peer 实测：解码 conv +38% / struct +87% / prose +40%，prefill 无收益（数据见下节）
 
@@ -64,8 +66,9 @@
 ## 上游参考
 
 - 驱动仓库：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，Rust，`nvidia_rs.ko`）
-- Blackwell / R620 profile：[PR #1549](https://github.com/nvdriver/nvdriver/pull/1549)（本记录基于其 head `da0aac20f`，未合并）
-- 5060 设备表缺口：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)
+- Blackwell / R620 profile：[PR #1549](https://github.com/nvdriver/nvdriver/pull/1549)（仍未合并；当前构建在最新 master 上 cherry-pick 其 `d3436cc17` / `e92b06152` / `da0aac20f`）
+- 5060 设备表缺口与 sanctioned process：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)
+- 5060 post-580 overlay PR：[PR #1810](https://github.com/nvdriver/nvdriver/pull/1810)
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
 - libcuda P2P 补丁脚本：[aikitoria patch-libcuda-p2p.py](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)（写给 620.85.02）
 
@@ -83,6 +86,6 @@
 
 ## 免责声明
 
-- 这是**非官方内核驱动的替代方案**，实验性质：内核升级会导致模块失联（未注册 DKMS）；
-  出错时没有自动恢复路径（本机无 IPMI/看门狗），需要人工干预。
+- 这是**非官方内核驱动的替代方案**，实验性质：当前已用 DKMS 管理（内核升级自动重建/安装，需检查 `dkms status` 与 initramfs）；
+  出错时仍没有自动恢复路径（本机无 IPMI/看门狗），需要人工干预。
 - 与 NVIDIA 无关联；所有商标属各自所有者。记录仅供学习参考，照做风险自负。
