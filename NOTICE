@@ -23,10 +23,10 @@ The nvidia_rs.ko in the Release is a compiled derivative of:
     (applies to nvdriver da0aac20f via `git apply` / `patch -p1`).
 
 
-== Current DKMS build — kernel 7.3.0-15-generic (not a GitHub Release asset) ==
+== Current build — kernel 7.3.0-15-generic (DKMS + GitHub Release asset nvidia_rs-k7.3.0-15-generic.ko) ==
 
-The current local DKMS module source documented in docs/01-install.md is a
-derivative of:
+The current DKMS module source documented in docs/01-install.md and the
+compiled asset in Release nvidia-rs-k7.3.0-15-gb20x are derivatives of:
 
   Project    : nvdriver/nvdriver — https://github.com/nvdriver/nvdriver
   Copyright  : (c) 2026 QuixiAI / Eric Hartford
