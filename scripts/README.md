@@ -77,7 +77,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 - **事先装好 stock NVIDIA 用户态驱动**（libcuda / nvidia-smi / NVML），主版本须 ∈ `{580, 615, 620, 621}`——nvdriver 只替代内核驱动，用户态仍用 stock。
 - 显卡**芯片**须在 nvdriver 源码硬件表内（见下节）。
 
-## 支持的硬件（如实说）
+## 支持的硬件
 
 **适用边界**：面向 **RTX 20–50 系**显卡的 GPU P2P 与部分性能解锁。
 
