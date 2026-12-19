@@ -327,7 +327,9 @@ KCFG="$BUILD_DIR/.config"
 grep -q '^CONFIG_CC_IS_GCC=y' "$KCFG" \
   || die "当前内核非 GCC 构建（CONFIG_CC_IS_GCC≠y），本脚本只支持 GCC 内核"
 KCFG_TEXT=$(grep '^CONFIG_CC_VERSION_TEXT=' "$KCFG" 2>/dev/null | sed -n '1p' | cut -d'"' -f2 || true)
-KCFG_MAJOR=$(printf '%s' "$KCFG_TEXT" | grep -oE '[0-9]+' | sed -n '1p')
+# 注意：CONFIG_CC_VERSION_TEXT 形如 "x86_64-linux-gnu-gcc (Ubuntu 15.3.0-4ubuntu1) 15.3.0"，
+# 首个 [0-9]+ 会匹配到 x86_64 里的 86 —— 必须匹配带点号的版本号（如 15.3.0 / 15.3）。
+KCFG_MAJOR=$(printf '%s' "$KCFG_TEXT" | grep -oE '[0-9]+\.[0-9]+' | sed -n '1p' | cut -d. -f1)
 [ -n "$KCFG_MAJOR" ] || die "无法从 CONFIG_CC_VERSION_TEXT='$KCFG_TEXT' 解析 gcc 主版本"
 # 已装版本化 gcc（/usr/bin 与 /usr/local/bin 自装都算）；仅用于不匹配提示。
 # ls 无匹配时退出码非零，|| true 兜底，防 set -euo pipefail 下静默退出
@@ -363,17 +365,25 @@ if [ "$SKIP_PREP" -eq 0 ]; then
       git clone --depth 50 --single-branch \
         https://github.com/nvdriver/nvdriver.git "$SRC_DIR" || die "克隆失败"
       git -C "$SRC_DIR" fetch --depth 50 origin "$REF" || die "fetch $REF 失败（ref 不存在？）"
+      CHECKOUT_REV=FETCH_HEAD
     else
       git clone --depth 50 --single-branch --branch "$REF" \
         https://github.com/nvdriver/nvdriver.git "$SRC_DIR" || die "克隆失败"
+      # 新鲜 clone 没有 FETCH_HEAD（只有 fetch 才会创建），直接切 HEAD
+      CHECKOUT_REV=HEAD
     fi
   else
     git -C "$SRC_DIR" fetch --depth 50 origin "$REF" || die "fetch 失败（GitHub 连通性？ref 不存在？）"
+    CHECKOUT_REV=FETCH_HEAD
   fi
-  git -C "$SRC_DIR" checkout -B "$BRANCH" FETCH_HEAD
+  git -C "$SRC_DIR" checkout -B "$BRANCH" "$CHECKOUT_REV"
   log "基线 HEAD: $(git -C "$SRC_DIR" log --oneline -1)"
 
   if [ "$PATCH_1549" -eq 1 ]; then
+    # cherry-pick 需要提交者身份；全新系统常没配 git user.name/email，会直接报
+    # "无法自动探测邮件地址"——构建仓属本脚本专用，缺省时补一个本地身份（不动全局）
+    git -C "$SRC_DIR" config user.name >/dev/null 2>&1 || git -C "$SRC_DIR" config user.name "nvdriver-build"
+    git -C "$SRC_DIR" config user.email >/dev/null 2>&1 || git -C "$SRC_DIR" config user.email "nvdriver-build@localhost"
     log "cherry-pick PR #1549（3 个 GB20x 提交）..."
     git -C "$SRC_DIR" fetch --depth 30 origin pull/1549/head:pr-1549 || die "PR #1549 拉取失败"
     for c in d3436cc17 e92b06152 da0aac20f; do
