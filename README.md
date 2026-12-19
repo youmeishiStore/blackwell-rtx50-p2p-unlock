@@ -5,6 +5,29 @@
 > 点亮两张**异构** Blackwell 卡（GB203 的 RTX 5070 Ti + GB205 的 RTX 5060）做 headless 计算，并打通**跨芯片** PCIe P2P（stock libcuda 按架构拒绝，需打补丁），
 > 最后用 basalt 做了单卡 vs 双卡 peer 的推理基准（P2P 真实启用，收益以容量为主）。
 
+## 一键安装脚本 · One-line Install
+
+不想手动一步步折腾的，仓库自带一键脚本 [`scripts/One-line-build-nvdriver-GPU-P2P`](scripts/One-line-build-nvdriver-GPU-P2P)（详细说明见 [`scripts/README.md`](scripts/README.md)）。
+
+**它做什么**——一条命令全自动：
+
+1. **自动检测环境**：7 道闸门（x86_64 / Debian·Ubuntu 系 / NVIDIA 显卡 / 构建工具 / 内核构建树 / gcc 版本匹配 / 磁盘空间），**任一道不过就拒绝运行**并说明差距；
+2. **构建驱动**：为**当前运行的内核**编译 [nvdriver](https://github.com/nvdriver/nvdriver) 内核模块 `nvidia_rs.ko`；
+3. **可选安装**：调上游 `install.sh` 完成安装（需 root）；
+4. **可选 GPU P2P**：菜单选择是否打 GPU P2P 补丁（异构双卡 peer 直连）并验证。
+
+**一键运行**：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P)
+```
+
+> 🌐 **网络提示**：一键命令需从 `raw.githubusercontent.com` 拉取脚本，该域名在中国大陆网络下常被重置、难以直连。**为保证稳定安装，建议先开启 VPN / 搭梯子（科学上网）再执行一键脚本。**
+
+跑起来先出检测汇总，再进菜单：**①** 只装驱动 **②** 装驱动 + 打 P2P 补丁并验证 **③** 什么也不做退出。
+
+> ⚠️ **使用前必读**：这**不是**通用驱动安装器——仅适用 **Debian/Ubuntu 系 + x86_64 + nvdriver 硬件表收录的 NVIDIA 卡**，且需**已装 stock NVIDIA 用户态驱动**；**请用未接显示器的 headless 卡**（避免显示器异常）。适用边界（RTX 20–50 系）、支持列表与风险见 [`scripts/README.md`](scripts/README.md)。
+
 ## 硬件
 
 | 设备 | PCI ID | 芯片 | 角色 |
