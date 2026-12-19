@@ -28,6 +28,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 
 > ⚠️ **使用前必读**：这**不是**通用驱动安装器——仅适用 **Debian/Ubuntu 系 + x86_64 + nvdriver 硬件表收录的 NVIDIA 卡**，且需**已装 stock NVIDIA 用户态驱动**；**请用未接显示器的 headless 卡**（避免显示器异常）。适用边界（RTX 20–50 系）、支持列表与风险见 [`scripts/README.md`](scripts/README.md)。
 
+> 🔄 **无 DKMS · 升级内核需重跑**：一键安装**不配置 DKMS**，只为**当前运行的内核**编译并安装驱动。**内核升级后 `nvidia_rs.ko` 不会自动重编**——需重启进新内核后**重新跑一遍一键脚本**。
+
 ## 硬件
 
 | 设备 | PCI ID | 芯片 | 角色 |
