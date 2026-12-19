@@ -16,7 +16,7 @@
   - `d3436cc17` profile(620.85.02)：GB202..GB207 class DB
   - `e92b06152` 256 字节 GSP_FMC_BOOT_PARAMS，启用 GB20x 的 GMCAPI profile
   - `da0aac20f` R620 GB20x WPR2 heap、non-WPR heap、PMU reserve、FRTS offset
-- 加 RTX 5060 post-580 overlay：`e729fdc05`（上游 PR [#1810](https://github.com/nvdriver/nvdriver/pull/1810)）
+- 加 RTX 5060 post-580 overlay：`e729fdc05`（上游 PR [#1891](https://github.com/nvdriver/nvdriver/pull/1891)，2026-12-18 已合并）
 - 本地集成分支：`local/latest-r620`（工作树 `~/nvdriver-r620`），DKMS 源目录 `/usr/src/nvdriver-0.3.2`
 - 安装方式：**DKMS**，内核升级后自动重建；不再手工把 .ko 复制到 `/lib/modules/.../updates/nvdriver`
 

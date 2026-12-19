@@ -34,7 +34,7 @@ compiled asset in Release nvidia-rs-k7.3.0-15-gb20x are derivatives of:
                  d3436cc17 (GB202..GB207 class DBs)
                  e92b06152 (256-byte GSP_FMC_BOOT_PARAMS, GB20x GMCAPI)
                  da0aac20f (R620 GB20x WPR2/heap/PMU/FRTS)
-               + post-580 RTX 5060 overlay e729fdc05 (PR #1810)
+               + post-580 RTX 5060 overlay e729fdc05 (PR #1891, merged 2026-12-18)
 
   The only local overlay diff relative to that base is:
     patches/nvdriver-issue-1764-post-580-overlay.patch

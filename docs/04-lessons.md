@@ -26,7 +26,7 @@
   - `POST_580_PRODUCTS`：`Product { device: 0x2f06, name: "NVIDIA GeForce RTX 5060", route: Route::OpenOnly }`
   - `POST_580_CHIPS`：`ChipTuple { architecture: 0x1b, implementation: 0x0a, soc: 0 }`
   - `product()` 在 `PRODUCTS`/`CMP_UNLOCK_PRODUCTS` 之后查 overlay；`device_name()` 回退 overlay；新增 `runtime_chip_admitted()`，`KernelGpu::prepare` 用它。
-  - 旧版直接改 `generated.rs`（PRODUCTS 1129→1130、重算 `PRODUCT_INDEX`、CHIPS 113→114）只是历史 workaround，已保存在旧补丁里。当前 PR 见 [nvdriver/nvdriver#1810](https://github.com/nvdriver/nvdriver/pull/1810)。
+  - 旧版直接改 `generated.rs`（PRODUCTS 1129→1130、重算 `PRODUCT_INDEX`、CHIPS 113→114）只是历史 workaround，已保存在旧补丁里。当前 PR 见 [nvdriver/nvdriver#1891](https://github.com/nvdriver/nvdriver/pull/1891)（2026-12-18 已合并；首版 #1810 关闭未合并）。
 - 排查手法：kretprobe（`nv_rs_pci_open` / `nv_rs_probe` 的 `$retval`）——注意 `echo 'ret=$retval'` 要单引号，否则被 shell 吃成空；ftrace filter 对这个 Rust 符号不可用（不在 available_filter_functions）。
 
 ## 模块重载（反复踩）
