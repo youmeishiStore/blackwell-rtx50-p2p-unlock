@@ -28,10 +28,10 @@
 把官方 NVIDIA **内核驱动**换成 nvdriver（`nvidia_rs.ko`），**用户态不动**
 （libcuda / nvidia-smi / NVML 仍用 stock 驱动）。脚本按顺序做四件事：
 
-1. **检测**当前机器环境（7 道闸门，任一道不过就拒绝运行并说明差距）；
+1. **检测**当前机器环境（8 道闸门，任一道不过就拒绝运行并说明差距）；
 2. 为**当前运行内核**（`uname -r`）**构建** `nvidia_rs.ko`；
 3. **可选**：调上游 `install.sh` 安装（需 root）；
-4. **可选**：打 GPU P2P 补丁（aikitoria `patch-libcuda-p2p`）并验证。
+4. **可选**：打 GPU P2P 补丁（aikitoria `patch-libcuda-p2p`）。
 
 适合 Blackwell（RTX 50 系）异构双卡 P2P 等场景。完整实装记录、P2P 原理与双卡基准见仓库
 [README](../README.md) 与 `docs/`。
@@ -41,26 +41,25 @@
 **先确认满足下方「系统要求」全部条件，再运行：**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P)
-```
-
-等价写法：
-
-```bash
-# 管道
-curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P | bash
-
-# 或先下载、审阅后再跑
+# 1) 下载脚本（被墙时先开 VPN）
 curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P -o One-line-build-nvdriver-GPU-P2P
+
+# 2) 检测 + 构建（普通用户；到菜单选 1/2 会提示需要 root）
 bash One-line-build-nvdriver-GPU-P2P
+
+# 3) root 安装（检测/构建有缓存，很快）
+sudo bash One-line-build-nvdriver-GPU-P2P
 ```
+
+> 🌐 `raw.githubusercontent.com` 被墙时 curl 报 `(35) 连接被对方重置`：先开 VPN 再下载。
+> ⚠️ `sudo bash <(curl …)` 不行（fd 被关）；按上面的顺序：先落盘，再 `sudo bash 脚本`。
 
 东西都落在**脚本所在目录（或你运行命令的当前目录）的 `build/`** 下（源码 / 产物 / 日志）；
 rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda 副本放 `~/libcuda-p2p`（**不动系统原库**）。
 
 ## 系统要求（硬闸门）
 
-构建前脚本会过 7 道环境闸门，**任一道不过就拒绝运行**并打印差距——这是**保护**（不会在不满足的机器上硬装）：
+构建前脚本会过 8 道环境闸门，**任一道不过就拒绝运行**并打印差距——这是**保护**（不会在不满足的机器上硬装）：
 
 | # | 闸门 | 要求 |
 |---|---|---|
@@ -71,6 +70,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 | 5 | 内核构建树 | `/lib/modules/$(uname -r)/build`（本机没有则免 root 下载 .deb 解包兜底）|
 | 6 | gcc 匹配 | 系统 gcc 主版本必须等于当前内核 `.config` 记录的编译器，不一致退出不编 |
 | 7 | 磁盘 | 工作目录余量 ≥ 10G |
+| 8 | 网络 | `raw.githubusercontent.com` 可达（P2P 补丁脚本源；不通拒绝安装）|
 
 另需：
 
@@ -105,7 +105,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 
 ```
 1) 只安装驱动（无 GPU P2P）
-2) 安装驱动 + 打 GPU P2P 补丁并验证
+2) 安装驱动 + 打 GPU P2P 补丁
 3) 什么也不做，退出
 ```
 

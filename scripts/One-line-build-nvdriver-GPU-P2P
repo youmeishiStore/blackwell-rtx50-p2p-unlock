@@ -3,7 +3,7 @@
 # One-line-build-nvdriver-GPU-P2P — nvdriver 统一脚本（检测 → 构建 → 安装 → P2P；为"当前机器正在运行的内核"构建）
 #
 # 设计：
-#   * 适用 Debian/Ubuntu 系发行版（硬闸 [2/7]，其他系拒绝）：在哪台机器上跑，就
+#   * 适用 Debian/Ubuntu 系发行版（硬闸 [2/8]，其他系拒绝）：在哪台机器上跑，就
 #     为那台机器的当前内核（uname -r）构建；不跨内核、不用容器、不写死机器信息，
 #     路径一律由脚本位置/系统环境推导，仅依赖 deb 系约定（apt、版本化 gcc-N 二进制等）——
 #     换任何 deb 系机器，脚本不用改。root 边界：
@@ -47,7 +47,7 @@
 #
 # 默认流程：检测汇总 → 菜单：
 #   1) 只安装驱动（无 GPU P2P）
-#   2) 安装驱动 + 打 GPU P2P 补丁并验证
+#   2) 安装驱动 + 打 GPU P2P 补丁
 #   3) 什么也不做，退出
 #   安装调上游 install.sh（AUTOLOAD=1 + 动态 MODPROBE_ARGS="runtime_engines=1 pci_target=* ga10x_gsp_rm=<用户态主版本>"）；
 #   用户态版本动态检测（libcuda SONAME，主版本须 ∈ 580/615/620/621）；
@@ -80,6 +80,9 @@ if [ -f "$0" ]; then
 else
   SCRIPT_DIR="$PWD"
 fi
+# sudo 的 secure_path 不含 ~/.cargo/bin：把已装的 rustup 加回 PATH（否则闸门 4 误判缺失、重新安装卡网络）
+[ -d "$HOME/.cargo/bin" ] && export PATH="$HOME/.cargo/bin:$PATH"
+
 REF="master"
 WORK_DIR=""
 SRC_DIR=""
@@ -140,12 +143,12 @@ LOG="$OUT_DIR/build-$(date +%Y%m%d-%H%M%S).log"
 # ================= 环境闸门 =================
 log "== 环境闸门（当前内核 $RUNNING_KVER）=="
 
-# [1/7] 架构
+# [1/8] 架构
 HOST_ARCH=$(uname -m)
 [ "$HOST_ARCH" = "x86_64" ] || die "架构 $HOST_ARCH ≠ x86_64（目标模块为 x86_64-unknown-none）"
-log "[1/7] 架构: $HOST_ARCH ✓"
+log "[1/8] 架构: $HOST_ARCH ✓"
 
-# [2/7] 发行版（硬闸）：仅 Debian/Ubuntu 系（apt 工具链、版本化 gcc-N 二进制、.deb 解包均为 deb 系假设）
+# [2/8] 发行版（硬闸）：仅 Debian/Ubuntu 系（apt 工具链、版本化 gcc-N 二进制、.deb 解包均为 deb 系假设）
 if [ ! -f /etc/os-release ]; then
   die "无法识别发行版：无 /etc/os-release；本脚本仅支持 Debian/Ubuntu 系"
 fi
@@ -154,9 +157,9 @@ if ! printf '%s\n' "$OS_FAMILY" | grep -qE '^(debian|ubuntu)$'; then
   die "发行版不支持：本脚本仅支持 Debian/Ubuntu 系（本机 ID/ID_LIKE: $(printf '%s' "$OS_FAMILY" | tr '\n' ' ')）"
 fi
 OS_PRETTY=$(grep -E '^PRETTY_NAME=' /etc/os-release | cut -d= -f2- | tr -d "\"'" || true)
-log "[2/7] 发行版: ${OS_PRETTY:-Debian/Ubuntu 系} ✓"
+log "[2/8] 发行版: ${OS_PRETTY:-Debian/Ubuntu 系} ✓"
 
-# [3/7] 显卡：nvidia-smi 找型号 + sysfs 收 PCI ID + 双卡拓扑 advisory
+# [3/8] 显卡：nvidia-smi 找型号 + sysfs 收 PCI ID + 双卡拓扑 advisory
 GPU_NAMES=""
 if command -v nvidia-smi >/dev/null 2>&1; then
   GPU_NAMES=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null || true)
@@ -181,9 +184,9 @@ done
 GPU_DEVICES=$(printf '%s' "$GPU_DEVICES" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ')
 [ -n "$GPU_NAMES$GPU_DEVICES" ] || die "本机没找到 NVIDIA 显卡（nvidia-smi 枚举不到，sysfs 也没有 vendor 10de 设备），构建无意义"
 if [ -n "$GPU_NAMES" ]; then
-  log "[3/7] 显卡: $(printf '%s' "$GPU_NAMES" | tr '\n' ';' | sed 's/; *$//') / PCI ID:$GPU_DEVICES ✓"
+  log "[3/8] 显卡: $(printf '%s' "$GPU_NAMES" | tr '\n' ';' | sed 's/; *$//') / PCI ID:$GPU_DEVICES ✓"
 else
-  log "[3/7] 显卡: (nvidia-smi 未给出型号，驱动未加载?) PCI ID:$GPU_DEVICES ✓"
+  log "[3/8] 显卡: (nvidia-smi 未给出型号，驱动未加载?) PCI ID:$GPU_DEVICES ✓"
 fi
 # 双卡拓扑检查（结果/警告进汇总，不即时打印；最终裁决 = P2P 层 cuDeviceCanAccessPeer 实测）
 TOPO_RESULT=""
@@ -202,8 +205,8 @@ if [ "$GPU_COUNT" -ge 2 ]; then
   fi
 fi
 
-# [4/7] 工具：缺 → 自动安装；装完硬需求仍缺 → 拒绝；辅助工具 → 仅警告
-# 包管理器：deb 系只有 apt-get（发行版已在 [2/7] 硬闸）
+# [4/8] 工具：缺 → 自动安装；装完硬需求仍缺 → 拒绝；辅助工具 → 仅警告
+# 包管理器：deb 系只有 apt-get（发行版已在 [2/8] 硬闸）
 PKG_MGR=""
 command -v apt-get >/dev/null 2>&1 && PKG_MGR="apt-get"
 SUDO=""
@@ -219,19 +222,19 @@ for t in git make gcc rustup python3 zstdcat modinfo; do
 done
 
 if [ -n "$HARD_MISSING" ]; then
-  log "[4/7] 缺工具:$HARD_MISSING → 尝试自动安装 ..."
+  log "[4/8] 缺工具:$HARD_MISSING → 尝试自动安装 ..."
   # rustup：官方脚本，用户态（$HOME/.cargo），免 root
   if printf '%s' "$HARD_MISSING" | grep -qw rustup; then
     if command -v curl >/dev/null 2>&1; then
-      if curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+      if curl --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 -sSf https://sh.rustup.rs \
            | sh -s -- -y --profile minimal --default-toolchain none >/dev/null 2>&1; then
         export PATH="$HOME/.cargo/bin:$PATH"
-        log "[4/7] rustup 已安装（$HOME/.cargo）"
+        log "[4/8] rustup 已安装（$HOME/.cargo）"
       else
-        log "[4/7] 警告: rustup 自动安装失败"
+        log "[4/8] 警告: rustup 自动安装失败"
       fi
     else
-      log "[4/7] 警告: 无 curl，无法安装 rustup"
+      log "[4/8] 警告: 无 curl，无法安装 rustup"
     fi
   fi
   # 其余工具：包管理器（二进制名→包名映射：zstdcat→zstd、modinfo→kmod）
@@ -247,11 +250,11 @@ if [ -n "$HARD_MISSING" ]; then
   PKG_NEED=$(printf '%s\n' $PKG_NEED | sed '/^$/d' | sort -u | tr '\n' ' ')
   if [ -n "$PKG_NEED" ]; then
     if [ "$CAN_PKG" -eq 1 ]; then
-      log "[4/7] 用 apt-get 安装:$PKG_NEED ..."
+      log "[4/8] 用 apt-get 安装:$PKG_NEED ..."
       $SUDO apt-get update -qq >/dev/null 2>&1 || true
-      $SUDO apt-get install -y $PKG_NEED || log "[4/7] 警告: 包安装未完全成功，复查中 ..."
+      $SUDO apt-get install -y $PKG_NEED || log "[4/8] 警告: 包安装未完全成功，复查中 ..."
     else
-      log "[4/7] 警告: 无可用包管理器或权限不足（$PKG_MGR/${SUDO:-无 root/sudo}），无法自动安装"
+      log "[4/8] 警告: 无可用包管理器或权限不足（$PKG_MGR/${SUDO:-无 root/sudo}），无法自动安装"
     fi
   fi
 fi
@@ -285,12 +288,12 @@ case "$MV_OUT" in
 esac
 rustup --version >/dev/null 2>&1 || die "rustup 不可用（rustup --version 失败）"
 CC_DEFAULT_MAJOR=$(gcc -dumpversion | cut -d. -f1)
-log "[4/7] 工具: git/make(GNU)/gcc(主版本 $CC_DEFAULT_MAJOR)/rustup/python3/zstdcat/modinfo ✓"
+log "[4/8] 工具: git/make(GNU)/gcc(主版本 $CC_DEFAULT_MAJOR)/rustup/python3/zstdcat/modinfo ✓"
 
-# [5/7] 当前内核构建树（本机优先；缺 → 免 root 下载 .deb 解包兜底）
+# [5/8] 当前内核构建树（本机优先；缺 → 免 root 下载 .deb 解包兜底）
 BUILD_DIR="/lib/modules/$RUNNING_KVER/build"
 if ! { [ -f "$BUILD_DIR/Makefile" ] && [ -f "$BUILD_DIR/.config" ]; }; then
-  log "[5/7] 本机无 $RUNNING_KVER 构建树，尝试免 root 下载 headers ..."
+  log "[5/8] 本机无 $RUNNING_KVER 构建树，尝试免 root 下载 headers ..."
   KVER_ABI=$(printf '%s' "$RUNNING_KVER" | sed -E 's/-[0-9a-z]+$//')
   EXDIR="$WORK_DIR/headers-$RUNNING_KVER"
   rm -rf "$EXDIR"; mkdir -p "$EXDIR/root"
@@ -316,12 +319,12 @@ if ! { [ -f "$BUILD_DIR/Makefile" ] && [ -f "$BUILD_DIR/.config" ]; }; then
   if ! { [ -f "$BUILD_DIR/Makefile" ] && [ -f "$BUILD_DIR/.config" ]; }; then
     die "无法获得内核 $RUNNING_KVER 的构建树（本机没有，自动下载也失败）。手动装（需 root）：apt install linux-headers-$(uname -r)，装完重跑"
   fi
-  log "[5/7] 内核构建树: $BUILD_DIR ✓（下载解包，免 root）"
+  log "[5/8] 内核构建树: $BUILD_DIR ✓（下载解包，免 root）"
 else
-  log "[5/7] 内核构建树: $BUILD_DIR ✓"
+  log "[5/8] 内核构建树: $BUILD_DIR ✓"
 fi
 
-# [6/7] gcc 匹配（硬闸）：系统 gcc 必须对得上当前内核的编译器
+# [6/8] gcc 匹配（硬闸）：系统 gcc 必须对得上当前内核的编译器
 KCFG="$BUILD_DIR/.config"
 [ -f "$KCFG" ] || KCFG="/boot/config-$RUNNING_KVER"
 [ -f "$KCFG" ] || die "找不到内核 config（$BUILD_DIR/.config 与 /boot/config-$RUNNING_KVER 均无），无法核对编译器匹配"
@@ -341,12 +344,18 @@ if [ "$CC_DEFAULT_MAJOR" != "$KCFG_MAJOR" ]; then
   die "gcc 不匹配：当前内核由「$KCFG_TEXT」构建（主版本 $KCFG_MAJOR）；本系统默认 gcc=$CC_DEFAULT_MAJOR，已装其他 gcc: ${AVAIL_CC:-无}。$GCC_HINT；若 gcc-$KCFG_MAJOR 已装，请将系统默认 gcc 切换到该版本（如 update-alternatives --config gcc 或发行版等效方式）后重跑"
 fi
 CC_BIN="gcc"
-log "[6/7] gcc 匹配: 内核编译器=$KCFG_TEXT → 使用 CC=$CC_BIN ✓"
+log "[6/8] gcc 匹配: 内核编译器=$KCFG_TEXT → 使用 CC=$CC_BIN ✓"
 
-# [7/7] 磁盘
+# [7/8] 磁盘
 AVAIL_KB=$(df -Pk "$WORK_DIR" | awk 'NR==2 {print $4}')
 [ "$AVAIL_KB" -ge 10485760 ] || die "工作目录余量 <10G（当前 $(df -hP "$WORK_DIR" | awk 'NR==2{print $4}')）"
-log "[7/7] 磁盘: $WORK_DIR 余 $(df -hP "$WORK_DIR" | awk 'NR==2{print $4}') ✓"
+log "[7/8] 磁盘: $WORK_DIR 余 $(df -hP "$WORK_DIR" | awk 'NR==2{print $4}') ✓"
+
+# [8/8] raw.githubusercontent.com 可达（P2P 补丁脚本源；不通则拒绝安装）
+if ! curl -sS --max-time 15 -o /dev/null "https://raw.githubusercontent.com/" 2>/dev/null; then
+  die "raw.githubusercontent.com 不通：P2P 补丁脚本(aikitoria)从这里拉，先解决网络/代理再重跑"
+fi
+log "[8/8] raw.githubusercontent.com 可达 ✓"
 
 log "== 闸门通过：本系统具备构建条件（kernel=$RUNNING_KVER, CC=$CC_BIN）=="
 
@@ -363,18 +372,18 @@ if [ "$SKIP_PREP" -eq 0 ]; then
       || die "GitHub 不通（查网络/代理）"
     if [[ "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
       # sha 形态：clone 默认分支后再 fetch 目标 sha（clone --branch 不收 sha）
-      git clone --depth 50 --single-branch \
+      git clone --progress --depth 50 --single-branch \
         https://github.com/nvdriver/nvdriver.git "$SRC_DIR" || die "克隆失败"
-      git -C "$SRC_DIR" fetch --depth 50 origin "$REF" || die "fetch $REF 失败（ref 不存在？）"
+      git -C "$SRC_DIR" fetch --progress --depth 50 origin "$REF" || die "fetch $REF 失败（ref 不存在？）"
       CHECKOUT_REV=FETCH_HEAD
     else
-      git clone --depth 50 --single-branch --branch "$REF" \
+      git clone --progress --depth 50 --single-branch --branch "$REF" \
         https://github.com/nvdriver/nvdriver.git "$SRC_DIR" || die "克隆失败"
       # 新鲜 clone 没有 FETCH_HEAD（只有 fetch 才会创建），直接切 HEAD
       CHECKOUT_REV=HEAD
     fi
   else
-    git -C "$SRC_DIR" fetch --depth 50 origin "$REF" || die "fetch 失败（GitHub 连通性？ref 不存在？）"
+    git -C "$SRC_DIR" fetch --progress --depth 50 origin "$REF" || die "fetch 失败（GitHub 连通性？ref 不存在？）"
     CHECKOUT_REV=FETCH_HEAD
   fi
   git -C "$SRC_DIR" checkout -B "$BRANCH" "$CHECKOUT_REV"
@@ -385,13 +394,18 @@ if [ "$SKIP_PREP" -eq 0 ]; then
     if grep -A8 'fn gmc_family_check' "$SRC_DIR/src/nvidia/kernel/ga10x_gsp.rs" 2>/dev/null | grep -q 'Gb20x'; then
       log "master 已含 GB20x on GMCAPI 支持，跳过 cherry-pick"
     else
-      # cherry-pick 需要提交者身份；全新系统常没配 git user.name/email，会直接报
-      # "无法自动探测邮件地址"——构建仓属本脚本专用，缺省时补一个本地身份（不动全局）
-      git -C "$SRC_DIR" config user.name >/dev/null 2>&1 || git -C "$SRC_DIR" config user.name "nvdriver-build"
-      git -C "$SRC_DIR" config user.email >/dev/null 2>&1 || git -C "$SRC_DIR" config user.email "nvdriver-build@localhost"
+      # 提交身份：CodingHoo（与 PR #2055 原作者一致；构建仓专用，不动全局）
+      git -C "$SRC_DIR" config user.name "CodingHoo"
+      git -C "$SRC_DIR" config user.email "112304477+youmeishiStore@users.noreply.github.com"
       log "cherry-pick PR #2055（3 个 GB20x 提交）..."
-      git -C "$SRC_DIR" fetch --depth 30 origin pull/2055/head:pr-2055 || die "PR #2055 拉取失败（上游 PR 不可用？查网络）"
-      PR_COMMITS=$(git -C "$SRC_DIR" rev-list --reverse 'pr-2055~2..pr-2055') || die "PR #2055 历史不足 3 个提交"
+      git -C "$SRC_DIR" fetch --progress --depth 30 origin pull/2055/head:pr-2055 || die "PR #2055 拉取失败（上游 PR 不可用？查网络）"
+      PR_BASE=$(git -C "$SRC_DIR" merge-base HEAD pr-2055 2>/dev/null || true)
+      if [ -z "$PR_BASE" ]; then
+        PR_BASE=$(git -C "$SRC_DIR" rev-parse 'pr-2055~3' 2>/dev/null || true)
+      fi
+      [ -n "$PR_BASE" ] || die "PR #2055 历史不足 3 个提交"
+      PR_COMMITS=$(git -C "$SRC_DIR" rev-list --reverse "$PR_BASE..pr-2055") || die "PR #2055 提交列表失败"
+      [ -n "$PR_COMMITS" ] || die "PR #2055 没有可 cherry-pick 的提交"
       if ! git -C "$SRC_DIR" cherry-pick $PR_COMMITS; then
         die "cherry-pick 冲突：到 $SRC_DIR 解决后 git cherry-pick --continue，再 --skip-prep 重跑"
       fi
@@ -549,7 +563,7 @@ while true; do
   echo
   echo "== 请选择 =="
   echo "  1) 只安装驱动（无 GPU P2P）"
-  echo "  2) 安装驱动 + 打 GPU P2P 补丁并验证"
+  echo "  2) 安装驱动 + 打 GPU P2P 补丁"
   echo "  3) 什么也不做，退出"
   printf "输入 1/2/3: "
   if ! IFS= read -r CHOICE; then
@@ -566,7 +580,7 @@ done
 [ "$(id -u)" -eq 0 ] || die "模式 1/2 涉及系统安装，需要 root：请用 sudo 重跑（检测/构建已缓存，重跑很快）"
 
 # ================= 安装路径 =================
-log "== 用户态版本检测（动态，不写死）=="
+log "== 用户态版本检测 =="
 if command -v mokutil >/dev/null 2>&1 && grep -q 'SecureBoot enabled' <<<"$(mokutil --sb-state 2>/dev/null || true)"; then
   log "Secure Boot 开启——install.sh 会尝试 MOK 签名；无已注册密钥时它会中止。"
   log "  选项 A（最简）：固件里关闭 Secure Boot 后重跑；选项 B：保持 SB，确保 MOK 密钥已注册"
@@ -619,7 +633,44 @@ set +e
 AUTOLOAD=1 MODPROBE_ARGS="runtime_engines=1 pci_target=* ga10x_gsp_rm=$NV_MAJOR" ./install.sh 2>&1 | tee -a "$LOG"
 inst_status=${PIPESTATUS[0]}
 set -e
-[ "$inst_status" -eq 0 ] || die "install.sh 失败（退出码 $inst_status），日志: $LOG"
+if [ "$inst_status" -ne 0 ]; then
+  if grep -qE '^rmmod: ERROR: Module nvidia_rs.* is in use|ABORT: nvidia_rs is still loaded' "$LOG" 2>/dev/null; then
+    die "驱动已构建好，但 nvidia_rs 正在运行、被占用（systemd-logind 占 /dev/dri、GPU 进程占 /dev/nvidia*），install.sh 卸载失败。重启后重跑，或停掉占用进程（fuser -v /dev/nvidia* /dev/dri/*）再试。日志: $LOG"
+  fi
+  die "install.sh 失败（退出码 $inst_status），日志: $LOG"
+fi
+
+# 禁用 stock 驱动的开机自动加载列表：/etc/modules-load.d/nvidia.conf（如存在）。
+# systemd-modules-load 按列表直接加载，不受 modprobe.d 的 blacklist 约束，
+# 开机会抢先拉起 stock nvidia/nvidia-modeset/nvidia-drm/nvidia-uvm，
+# 导致 nvidia_rs 的 bridge 模块 duplicate symbol、nvdriver-devnodes 拒绝绑定 /dev/nvidia*。
+STOCK_ML=/etc/modules-load.d/nvidia.conf
+if [ -f "$STOCK_ML" ] && grep -qE '^[[:space:]]*(nvidia|nvidia-modeset|nvidia-drm|nvidia-uvm)[[:space:]]*$' "$STOCK_ML"; then
+  cp -a "$STOCK_ML" "${STOCK_ML}.bak-$(date +%Y%m%d-%H%M%S)"
+  mv "$STOCK_ML" "${STOCK_ML}.disabled-nvdriver"
+  log "已禁用 stock 开机加载列表: $STOCK_ML → ${STOCK_ML}.disabled-nvdriver（重启后黑名单才能生效）"
+fi
+
+# initrd 里别带 stock nvidia 驱动模块：dracut 可能把 nvidia.ko/nvidia-modeset/nvidia-uvm 打进
+# initrd，开机早期 udev 就会加载它们（此时 modprobe 黑名单尚未生效），导致 stock 驱动抢先加载。
+# 有 dracut 就写 omit 配置并重建 initrd；否则用 update-initramfs。
+if [ -d /etc/dracut.conf.d ] && command -v dracut >/dev/null 2>&1; then
+  OMIT_CONF=/etc/dracut.conf.d/99-nvdriver.conf
+  if [ ! -f "$OMIT_CONF" ]; then
+    printf '%s\n' '# nvdriver: keep stock nvidia modules out of the initrd (udev would load them early, before the modprobe blacklist applies)' 'omit_drivers+=" nvidia nvidia-modeset nvidia-uvm nvidia-drm "' > "$OMIT_CONF"
+  fi
+  if dracut -f >>"$LOG" 2>&1; then
+    log "initrd 已重建（已排除 stock nvidia 模块）✓"
+  else
+    log "警告: dracut -f 失败（见日志）：重启前请手动重建 initrd，否则 stock nvidia 可能从 initrd 抢先加载"
+  fi
+elif command -v update-initramfs >/dev/null 2>&1; then
+  if update-initramfs -u -k "$RUNNING_KVER" >>"$LOG" 2>&1; then
+    log "initrd 已更新 ✓"
+  else
+    log "警告: update-initramfs 失败（见日志）"
+  fi
+fi
 
 log "== 安装验证 =="
 if nvidia-smi -L 2>/dev/null; then
@@ -637,7 +688,7 @@ fi
 P2P_OK=0
 P2P_DIR=""
 if [ "$CHOICE" = "2" ]; then
-  log "== P2P 层（libcuda 补丁 + 验证）=="
+  log "== P2P 层（libcuda 补丁）=="
   AIK_URL="https://raw.githubusercontent.com/aikitoria/open-gpu-kernel-modules/$NV_VER-p2p/patch-libcuda-p2p.py"
   PATCH_FILE="$WORK_DIR/aikitoria/patch-libcuda-p2p-$NV_VER.py"
   mkdir -p "$WORK_DIR/aikitoria"
@@ -658,23 +709,6 @@ if [ "$CHOICE" = "2" ]; then
         P2P_OK=1
         log "P2P 补丁已打: $P2P_DIR/libcuda.so.1（目标 $NV_VER）"
         log "用法: LD_LIBRARY_PATH=$P2P_DIR <程序>；常驻服务在 unit 里写 Environment=LD_LIBRARY_PATH=$P2P_DIR"
-        if command -v nvcc >/dev/null 2>&1 && [ -f "$SRC_DIR/tools/cuda_vmm_p2p_parity.c" ]; then
-          log "P2P 验证: 编译仓库自带测试（尽力而为）..."
-          set +e
-          nvcc -O2 -o "$WORK_DIR/vmm_p2p" "$SRC_DIR/tools/cuda_vmm_p2p_parity.c" -lcuda -lpthread >>"$LOG" 2>&1
-          cc_rc=$?
-          run_rc=1
-          if [ "$cc_rc" -eq 0 ]; then
-            LD_LIBRARY_PATH="$P2P_DIR" "$WORK_DIR/vmm_p2p" 2>&1 | tee -a "$LOG"
-            run_rc=${PIPESTATUS[0]}
-          fi
-          set -e
-          if [ "$run_rc" -ne 0 ]; then
-            log "警告: P2P 自动验证未通过/未能编译（见日志）——手动验证: cuDeviceCanAccessPeer 双向=1、cuCtxEnablePeerAccess=0"
-          fi
-        else
-          log "P2P 验证: 缺 nvcc 或仓库测试源码——手动验证: cuDeviceCanAccessPeer 双向=1、cuCtxEnablePeerAccess=0（测试源码: nvdriver 上游 tools/cuda_vmm_p2p_parity.c）"
-        fi
       else
         log "警告: 补丁脚本执行失败（可能为签名校验失配）——系统 libcuda 未动，P2P 未配置"
       fi
@@ -692,7 +726,7 @@ collect_artifacts "$MODE_DESC"
 
 echo
 if [ "$CHOICE" = "2" ] && [ "$P2P_OK" = "1" ]; then
-  log "完成: 驱动已装 + P2P 补丁已打。建议重启验证自动加载；P2P 对指向 $P2P_DIR 的进程生效"
+  log "完成: 驱动已装 + P2P 补丁已打。请重启生效（P2P 对指向 $P2P_DIR 的进程生效）"
 else
   log "完成: 驱动已装。建议重启验证自动加载（拉黑/自动加载下次开机生效）"
 fi

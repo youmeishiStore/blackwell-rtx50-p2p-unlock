@@ -107,3 +107,4 @@ dkms status                                        # nvdriver/0.3.2, <kernel>: i
 - **NVIDIA 驱动升级**：libcuda 变化后 P2P 补丁副本要重做（见 02）
 - **重载模块**：先 `nvdriver-bind-dev-nodes --unbind`，解绑 PCI，`rmmod nvidia_rs_uvm_bridge nvidia_rs`；加载后再 `nvdriver-bind-dev-nodes --bind`（见 04）
 - 回滚：仓库内 `./uninstall.sh` + 重启；stock 620.85.02 `.run` 安装包留底即可恢复
+- **stock modules-load 列表要恢复**：一键脚本安装时会把 `/etc/modules-load.d/nvidia.conf` 备份改名为 `nvidia.conf.disabled-nvdriver`（systemd-modules-load 不看 modprobe 黑名单，不改名的话重启后 stock `nvidia` 会抢先加载，bridge 模块 duplicate symbol、devnodes 拒绝绑定 `/dev/nvidia*`）。回滚时（uninstall.sh 之后、重启之前）把它改回 `nvidia.conf`，或重装 stock 驱动包（会重写该文件）；否则 stock 驱动缺少开机加载列表
