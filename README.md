@@ -1,42 +1,49 @@
 # Blackwell RTX50 Series Heterogeneous P2P-Unlock · RTX50系显卡异构（5070ti+5060）GPU P2P解锁
 
-> Ubuntu 26.10 异构双卡实装、P2P 开通与双卡推理实测记录（2026-12-16/17）。把官方 NVIDIA 内核驱动换成
-> [nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（clean-room Rust 实现，`nvidia_rs.ko`），
-> 点亮两张**异构** Blackwell 卡（GB203 的 RTX 5070 Ti + GB205 的 RTX 5060）做 headless 计算，并打通**跨芯片** PCIe P2P（stock libcuda 按架构拒绝，需打补丁），
-> 最后用 basalt 做了单卡 vs 双卡 peer 的推理基准（P2P 真实启用，收益以容量为主）。
+> Ubuntu 26.10 异构双卡（RTX 5070 Ti + RTX 5060）实装记录。nvdriver 时期（2026-12-16～18）：把官方内核驱动换成
+> [nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（clean-room Rust 实现，`nvidia_rs.ko`），点亮两张**异构** Blackwell 卡做 headless 计算，
+> 并打通**跨芯片** PCIe P2P（stock libcuda 按架构拒绝，需打补丁；一键脚本已把全流程自动化）。
+> 回滚官方 620.85.02 驱动后（2026-12-20）做了一整套对照，摸清了 P2P 的收益边界——
+> basalt/strata 式专家存放基本不受影响（走的是没被封的拷贝路径），张量并行每层同步才真吃 P2P（掉速 30~45%，数据见下）。
 
 ## 一键安装脚本 · One-line Install
 
 不想手动一步步折腾的，仓库自带一键脚本 [`scripts/One-line-build-nvdriver-GPU-P2P`](scripts/One-line-build-nvdriver-GPU-P2P)（详细说明见 [`scripts/README.md`](scripts/README.md)）。
 
-**它做什么**——一条命令全自动：
-
-1. **自动检测环境**：7 道闸门（x86_64 / Debian·Ubuntu 系 / NVIDIA 显卡 / 构建工具 / 内核构建树 / gcc 版本匹配 / 磁盘空间），**任一道不过就拒绝运行**并说明差距；
-2. **构建驱动**：为**当前运行的内核**编译 [nvdriver](https://github.com/nvdriver/nvdriver) 内核模块 `nvidia_rs.ko`；
-3. **可选安装**：调上游 `install.sh` 完成安装（需 root）；
-4. **可选 GPU P2P**：菜单选择是否打 GPU P2P 补丁（异构双卡 peer 直连）并验证。
-
-**一键运行**：
+**一键运行**（三步）：
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P)
+# 1) 下载脚本（被墙时先开 VPN）
+curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx50-p2p-unlock/main/scripts/One-line-build-nvdriver-GPU-P2P -o One-line-build-nvdriver-GPU-P2P
+# 2) 检测 + 构建（普通用户）
+bash One-line-build-nvdriver-GPU-P2P
+# 3) 安装（需要 root；检测/构建有缓存）
+sudo bash One-line-build-nvdriver-GPU-P2P
 ```
 
-> 🌐 **网络提示**：一键命令需从 `raw.githubusercontent.com` 拉取脚本，该域名在中国大陆网络下常被重置、难以直连。**为保证稳定安装，建议先开启 VPN / 搭梯子（科学上网）再执行一键脚本。**
+> 🌐 **网络提示**：下载需访问 `raw.githubusercontent.com`，被墙时 curl 报 `(35) 连接被对方重置`：先开 VPN 再下载。
+> ⚠️ 不能 `sudo bash <(curl …)`（fd 被关）——按上面顺序：先落盘，再 `sudo bash 脚本`。
 
 跑起来先出检测汇总，再进菜单：**①** 只装驱动 **②** 装驱动 + 打 P2P 补丁并验证 **③** 什么也不做退出。
 
 > ⚠️ **使用前必读**：这**不是**通用驱动安装器——仅适用 **Debian/Ubuntu 系 + x86_64 + nvdriver 硬件表收录的 NVIDIA 卡**，且需**已装 stock NVIDIA 用户态驱动**；**请用未接显示器的 headless 卡**（避免显示器异常）。适用边界（RTX 20–50 系）、支持列表与风险见 [`scripts/README.md`](scripts/README.md)。
 
 > 🔄 **无 DKMS · 升级内核需重跑**：一键安装**不配置 DKMS**，只为**当前运行的内核**编译并安装驱动。**内核升级后 `nvidia_rs.ko` 不会自动重编**——需重启进新内核后**重新跑一遍一键脚本**。
+>
+> **它做什么**——一条命令全自动：
+>
+> 2. **自动检测环境**：8 道闸门（x86_64 / Debian·Ubuntu 系 / NVIDIA 显卡 / 构建工具 / 内核构建树 / gcc 版本匹配 / 磁盘空间 / raw.githubusercontent.com 可达），**任一道不过就拒绝运行**并说明差距；
+> 3. **构建驱动**：为**当前运行的内核**编译 [nvdriver](https://github.com/nvdriver/nvdriver) 内核模块 `nvidia_rs.ko`；
+> 4. **可选安装**：调上游 `install.sh` 完成安装（需 root）；
+> 5. **可选 GPU P2P**：菜单选择是否打 GPU P2P 补丁（异构双卡 peer 直连）并验证。
 
 ## 硬件
 
-| 设备 | PCI ID | 芯片 | 角色 |
-|---|---|---|---|
-| RTX 5070 Ti（GALAX，VBIOS 98.03.3B.40.EB，16 GiB） | `10de:2c05` | GB203 | 计算主卡 |
+| 设备                                                     | PCI ID      | 芯片    | 角色                            |
+| ------------------------------------------------------ | ----------- | ----- | ----------------------------- |
+| RTX 5070 Ti（GALAX，VBIOS 98.03.3B.40.EB，16 GiB）         | `10de:2c05` | GB203 | 计算主卡                          |
 | RTX 5060（GALAX `1b4c:2294`，VBIOS 98.05.5F.00.C7，8 GiB） | `10de:2f06` | GB205 | 计算辅卡（**post-580 overlay 支持**） |
-| Intel DG1（独立亮机卡） | `8086:4908` | — | 显示器（i915） |
+| Intel DG1（独立亮机卡）                                       | `8086:4908` | —     | 显示器（i915）                     |
 
 两卡拓扑为 **PHB**（经 CPU 桥，无 NVLink）；CPU 为 Ryzen 7 5700X（无核显，显示必须靠 DG1）。
 
@@ -49,51 +56,106 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 - 消费级 GeForce 没有 NVLink 兜底，P2P 全靠 PCIe 布线——插卡前先用 `lspci -t` / `nvidia-smi topo -m`
   确认两张卡都挂在 CPU 直连根端口下
 
-## 关键结果
+## 官方驱动（stock 620.85.02）实测
 
-- 两张卡都被 nvdriver 识别并绑定，GSP-RM 正常启动；`nvidia-smi` 用户态（620.85.02）直接可用
-- 当前驱动基线（2026-12-17）：最新 master `297b1eeaa` + PR #2055 的 3 个 R620/GB20x 提交 + RTX 5060 post-580 overlay（`e729fdc05`）；DKMS 管理，内核 `7.3.0-15-generic` 上重启后自动加载
-- RTX 5060（`10de:2f06`）不在 580.178.04 设备表里 → 按上游 #1764 要求用 post-580 overlay（`POST_580_PRODUCTS` / `POST_580_CHIPS` / `runtime_chip_admitted`）支持。**该缺口由本人上报并修复上游**：issue [#1764](https://github.com/nvdriver/nvdriver/issues/1764) 为本人所提，本人提交的 [PR #1891](https://github.com/nvdriver/nvdriver/pull/1891) 于 2026-12-18 合并进 master 并结案（首版 [PR #1810](https://github.com/nvdriver/nvdriver/pull/1810) 关闭未合并）
-- NVENC / NVDEC 在 5060 上正常：15s 1080p H.264 ffmpeg NVDEC 硬解、h264_nvenc 硬编、NVDEC→NVENC 转码均通过；更新后的 `cuda_nvdec_nvenc_bitstream_parity` 为 `passed:true`；basalt qwen4 视频输入也可用（FFmpeg 8 shared libs）
-- PCIe P2P 打通：`cuDeviceCanAccessPeer` 0→1、`cuCtxEnablePeerAccess` 217→0、VMM parity / cyclic read stress 全过
-- basalt 双卡 peer 实测：解码 conv +38% / struct +87% / prose +40%，prefill 无收益（数据见下节）
+2026-12-20 回滚官方驱动后复测（官方 open 620.85.02 内核模块 + 官方用户态，两卡 headless，显示走 DG1/i915）：
 
-## 双卡实测（basalt：单卡 vs 双卡 peer）
+- **P2P：官方驱动不支持**——`nvidia-smi topo -p2p r` 两对全 `NS`，`cudaDeviceCanAccessPeer` / `can_device_access_peer` 双向 False；换补丁版 libcuda（`~/libcuda-p2p` + `LD_LIBRARY_PATH`）结果不变——官方内核直接封了跨芯片 P2P，单靠用户态补丁打不开（要 nvdriver 内核放行）
+- 其余能力正常：双卡计算（两卡 `vecadd PASS`，D2D 5070 Ti 382.5 GB/s / 5060 192.3 GB/s）、NVENC/NVDEC（h264 编码 ≈346 fps、解码 ≈726 fps）、cuvid 解码器齐全
+- **llama.cpp 双卡张量并行（无 P2P）**（`llama.app b13219`，Qwen4-35B-A3B UD-Q4_K_XL GGUF，`-sm tensor -ts 2.3/1`，专家→CPU，`-p 0,128,512,1024 -n 128,256 -r 5`）：无 CUDA peer access 时，TP 每层 all-reduce 只能经**主机内存中转**：
 
-被测模型 **Qwen3.8-Flash-Next-Basalt**（IQ3_XXS 量化，87.6 GB，`max-context 524288`=512K，KV nvfp4）。
-同参数引擎（kv nvfp4、ple-io direct、mtp drafter、spec 6），`basalt-bench`（build bb70ebecd4，功耗墙 300 W）`-t conv,struct,prose -p 16384 -r 2`：
+| test   | 无 P2P（官方驱动，tok/s） | 带 P2P（nvdriver + 补丁 libcuda） | 变化     |
+| ------ | -----------------:| ----------------------------:| ------:|
+| pp128  | 166.7 ± 10.3      | 230.9 ± 9.3                  | +38.5% |
+| pp512  | 220.3 ± 9.6       | 311.8 ± 4.9                  | +41.6% |
+| pp1024 | 217.6 ± 2.8       | 315.2 ± 6.4                  | +45.5% |
+| tg128  | 26.6 ± 0.3        | 34.8 ± 0.1                   | +30.7% |
+| tg256  | 27.0 ± 0.5        | 34.8 ± 0.1                   | +28.9% |
 
-| 测试项 | 单卡（5070 Ti） | 双卡 peer（+5060） | 变化 |
-|---|---:|---:|---:|
-| 对话生成速度（tg conv） | 81 ± 1 tok/s | 112 ± 0 tok/s | **+38%** |
-| 结构化输出生成速度（tg struct） | 113 ± 6 tok/s | 211 ± 2 tok/s | **+87%** |
-| 散文生成速度（tg prose） | 83 ± 2 tok/s | 116 ± 6 tok/s | **+40%** |
-| Prefill 速度（pp16384） | 3215 ± 636 | 3235 ± 481 | 0（噪声内） |
-| 草稿接受率（draft accept） | 70.6 / 92.6 / 64.3 % | 69.3 / 92.3 / 64.8 % | 不变 |
+- **basalt 双卡 peer（无 P2P）**（basalt-bench，Qwen4-35B-A3B NVFP4，`--gpu 0,1 --gpu-mode peer --kv nvfp4 --ple-io direct --drafter dflash2 -p 16384 -r 1`）：
 
-- 收益来自两件事叠加：**容量**（5060 把 6.6 GiB 专家从主机内存接走，RAM 占比 80%→66%）+ **P2P 直连访问**
-  （5070 Ti 读 5060 上的专家时 GPU→GPU 直达、不用先 DMA 到主机内存再转主卡，链路更短延迟更低；
-  `peer access: 2 of 2 ordered pairs enabled`）；prefill 无收益（计算密集），收益在解码
-- 代价：加载慢 ~9 s（41.1 → 47.2 GiB）
-- 注意：bench 时未起 vision sidecar，5060 全量给 peer；实际服务里 vision 占 1.77 GiB，
-  真实服务收益会小于上表
-- 配置、分层数据与完整注意事项：[docs/03-dual-gpu-test.md](docs/03-dual-gpu-test.md)
+| test      | 单卡    | 双卡 peer 无 P2P（官方驱动） | peer + P2P（nvdriver） |
+| --------- | -----:| -------------------:| --------------------:|
+| pp16384   | 12307 | 8795（-29%）          | 9589                 |
+| tg conv   | 305   | 345（+13%）           | 361                  |
+| tg struct | 720   | 744（+3%）            | 744                  |
+| tg prose  | 259   | 258（~0%）            | 271                  |
+
+  另测 Qwen3.8-Flash-Next（IQ3_XXS 87.6G，mtp spec 6，-r 2，同口径）：
+
+| test      | 单卡         | 双卡 peer 无 P2P（官方驱动） | peer + P2P（nvdriver） |
+| --------- | ----------:| -------------------:| --------------------:|
+| pp16384   | 3289 ± 553 | 3253 ± 491          | 2482 ± 365           |
+| tg conv   | 81 ± 0     | 117 ± 2             | 112 ± 2              |
+| tg struct | 117 ± 1    | 217 ± 2             | 216 ± 4              |
+| tg prose  | 83 ± 2     | 115 ± 2             | 116 ± 1              |
+
+  P2P 无可见收益；**basalt 双卡收益主要来自容量 + 5060 共同计算，Qwen4 默认仍是单卡最优**  
+
+### 原因：官方封的是“能力”，不是“带宽”
+
+- **封掉的**：peer access 整套——`canAccessPeer=0`、`enablePeerAccess` 拒绝、kernel 直接解引用对端显存报 illegal memory access、跨卡 VMM 映射（`cuMemSetAccess`）被拒（官方 GeForce 的 P2P caps 表对 Ampere+ 直接给 0）
+- **没封的**：`cudaMemcpyPeer` 拷贝路径——实测 13.5 GB/s（≈ PCIe 4.0 x8 链路满速，数据校验 PASS）；4 KiB 延迟 8.4 µs，还优于主机中转两段的 11.0 µs。**直读与拷贝走同一条 PCIe，带宽上限相同**，差的只是“零拷贝”那一点指令/延迟开销
+- GeForce显卡的CudaMemcpyPeer能力并没有被封禁，pcie拆分后，basalt中的5060将专家计算结果通过pcie直连通道交给主卡5070ti，属于最短路径，只有通过PCH/南桥的CUDA之间的copy，因为链路长带宽小，影响副卡将计算结果通过copy的方式交给主卡的速度。basalt/strata这类推理引擎的专家储存机制，并不吃真正的GPU P2P（peer access），所以并无明显影响。副卡主要作为cache为主卡提供专家的计算服务然后再copy给主卡。
+
+两个 CUDA API 摆在一起对比更清楚：
+
+|       | `cudaMemcpyPeer`                   | peer access（`cudaDeviceEnablePeerAccess`）              |
+| ----- | ---------------------------------- | ------------------------------------------------------ |
+| 做什么   | 显式拷贝，copy engine 一次搬完              | kernel **直接 load/store 对端显存**（零拷贝，还可跨卡原子 / VMM 映射）     |
+| 本机实测  | **13.5 GB/s**（官方驱动不 enable 也能跑）    | 官方 GeForce 封死；要 nvdriver + 补丁 libcuda                  |
+| 适合的负载 | 大块、稀疏、异步（basalt 拉专家 blob、副卡交回计算结果） | 小消息、低延迟、每层都来（TP all-reduce）                            |
+| 实测增量  | —（基准路径）                            | llama.cpp TP **+30~45%**；basalt peer 0~9%（qwen3.8 ≈ 0） |
+
+一句话：**适合张量并行（vLLM/SGLang/llama.cpp TP）的场景：多显卡、多用户、多并发请求，模型全在显卡里（不卸载到内存，或只少量卸载）——这种场景 P2P 必有用，且卡越多越值**；basalt/strata 反过来，是大模型往内存/显卡分着放、卸载到内存的玩法，多卡的价值在显存容量与共同计算（qwen3.8 双卡 decode +40~85%），不依赖 peer access。
+
+### 张量并行（TP）在什么状态下有收益
+
+五个条件，缺一个大概率白干：
+
+1. **容量是前提**：模型/KV 单卡装不下（或装下后 KV/激活没余量），TP 是硬需求；装得下时 TP 只是可选项，不是默认加速钮
+2. **通信通路要通**：得有 peer access——NCCL 探到 `canAccessPeer=0` 就不走 P2P transport，退回主机中转（本机实测为此付 30~45%）；互联质量 NVLink > 同 PCIe switch > PHB；卡越多每步通信轮次越多，这条越致命
+3. **算力要配平**：TP 每层 all-reduce 是屏障，最慢卡定节奏；`-ts` 按算力（不是显存）配；异构卡失配必亏——本机 5070 Ti vs 5060 算力差 ≈2.3×，无 P2P 的 TP 全面慢于单卡
+4. **并发要够**：多用户、多并发请求、长上下文才有肉——这些负载下每张卡都被填满，同步开销才藏得住；单用户 decode 最弱（本机 TP+P2P 的 tg 只追平单卡）
+5. **框架/算子要支持**：真 TP = vLLM `--tp` / SGLang / TensorRT-LLM（NCCL）；llama.cpp `-sm tensor` 是实验性（要 `-fa on`、KV 非量化、dense 架构）；basalt 不支持 TP（`tensor` 是保留模式）
+
+本机（异构 5070 Ti+5060、PHB）实测阶梯：
+
+| 状态                        | pp512 / tg128（tok/s）       |
+| ------------------------- | -------------------------- |
+| 单卡默认（专家 CPU）              | 433 / 34                   |
+| TP，无 P2P                  | 220 / 27（全面亏）              |
+| TP + P2P                  | 312 / 35（tg 追平，pp 仍 -28%）  |
+| TP + P2P + 34 层专家上卡（显存填满） | **1576 / 79**（3.6× / 2.3×） |
+
+——所以这台机器上 TP 的真实收益来自**显存容量把专家装进卡**，P2P 只是保证同步不拖后腿。异构多卡想靠“算力相加”吃到红利，标准 TP 不是唯一路，更现实的是这两条：
+
+1. **合理分配专家层（layer）到不同显卡的显存**：按各卡算力和显存把专家层摊匀，让每张卡每层的工作量尽量接近（本机“34 层专家上卡 + `-ts 2.3/1`”就是这个形态）——摊平了，每层同步屏障才不会变成等慢卡；
+2. **basalt/strata 式专家存放**：一张主卡 + 不限张数副卡，副卡各拿一批专家**就地计算**，把计算结果（不是专家权重）拷回主卡、由主卡聚合后生成 token。这条路不需要逐层 all-reduce，对卡数和卡代际差异都不敏感，理论上副卡可以一直加：传输用 `cudaMemcpyPeer` 就能跑（官方驱动封了 peer access 也没封它）；更进一步是 **peer access（直接访问显存，而不是 CUDA 拷贝）**——让不同代际的显卡互相直读直写对端显存，省掉拷贝那一跳，延迟更低，这才是 nvdriver 解锁真正打开的上限。
+
+### 多人同时用时，两种多卡方案怎么选
+
+**“副卡帮忙算专家”这种方案（basalt/strata 这类，就是上面第 2 条路）**：一个人用很强，多人同时用就吃力。原因很朴素——它一次基本只伺候一个请求，后面的人排队；就算同时伺候几个，副卡算完要“把结果递回主卡”，用的人越多递的东西越多，卡之间的通道先堵死。别人测过：人越多，人均速度掉得越狠，总量还会封顶（CPU 专家端吞吐从 batch 30 的 35% 理论值掉到 batch 600 的 11%，llama.cpp 系并发 64 时总量 plateau 在 ~100 tok/s）。
+
+**vLLM/SGLang 这类方案**：人多也稳。它们的绝活是把大家的请求打包成一批一起算、显存也用得更聪明——同一张卡，64 个人同时用，llama.cpp 那边总共 ~100 tok/s，vLLM 能到 ~700。而且要注意：**“打包一起算”这种方式一旦上多卡，反而更依赖“显卡直读显存”（access peer）这种调用**——批次越大，每层要同步给别的卡的数据越大，直读不到就得绕道内存中转，人越多、卡越多，这一环掉速越狠。
+
+**一个反直觉的点**：官方驱动把显卡直读封了之后，公开报告“启动就卡死/报错”的恰恰是 vLLM 这种多卡方案（得加环境变量绕过去）；反倒是“递结果回主卡”的老老实实拷贝的路子，从来没人报过卡死。
+
+**一句话**：多人同时用、要上生产，选 vLLM/SGLang；nvdriver 解锁的显卡直读，帮它们的是多卡之间传数据那一环——卡越多、并发越大，这一环越重要。（参考：KTransformers SOSP'25；vLLM custom all-reduce 对 P2P 的硬性依赖；NCCL 无 P2P 退回主机中转）
 
 ## 目录
 
-| 文档 | 内容 |
-|---|---|
-| [docs/01-install.md](docs/01-install.md) | nvdriver 构建与安装：固件提取、`ga10x_gsp_rm=620`、5060 设备表补丁、持久化、回滚 |
-| [docs/02-p2p.md](docs/02-p2p.md) | P2P 开通：排障路径、libcuda 补丁、验证方法与结果 |
-| [docs/03-dual-gpu-test.md](docs/03-dual-gpu-test.md) | 双卡推理实测：basalt 单卡 vs 双卡 peer 基准、配置、结论与注意事项 |
-| [docs/04-lessons.md](docs/04-lessons.md) | 完整坑集（现象 → 判定 → 修法） |
+| 文档                                               | 内容                                                 |
+| ------------------------------------------------ | -------------------------------------------------- |
+| [scripts/README.md](scripts/README.md)           | nvdriver 一键安装脚本：适用边界、8 道闸门、支持硬件、风险（手动构建过程见 git 历史） |
+| [docs/p2p-key-points.md](docs/p2p-key-points.md) | P2P 要点：硬件前提、官方驱动封什么/不封什么、libcuda 补丁与接入、验证、收益在哪     |
 
 ## 上游参考
 
 - 驱动仓库：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，Rust，`nvidia_rs.ko`）
 - Blackwell / R620 profile：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；上游未合并，一键脚本默认带上该 PR 的 3 个提交，master 已合入时自动跳过）
 - 5060 设备表缺口与 sanctioned process：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)（本人所提，已关闭）
-- 5060 post-580 overlay PR：[PR #1891](https://github.com/nvdriver/nvdriver/pull/1891)（本人提交，2026-12-18 已合并进 master；首版 [PR #1810](https://github.com/nvdriver/nvdriver/pull/1810) 关闭未合并）
+- 5060 post-580 overlay PR：[PR #1891](https://github.com/nvdriver/nvdriver/pull/1891)（本人提交，2026-12-18 已合并进 master）
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
 - libcuda P2P 补丁脚本：[aikitoria patch-libcuda-p2p.py](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)（写给 620.85.02）
 
@@ -107,10 +169,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 - **NVIDIA** — 原驱动厂商与 [open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) 开源项目；620.85.02 `.run` 安装包（GB20x GSP 固件由其提取）。
 - **nvdriver 上游社区** — [#25](https://github.com/nvdriver/nvdriver/issues/25) 等 issue 里关于「libcuda 拒绝跨架构 peer access」的排查与讨论，为定位根因指了路。
 
-基准测试用到的工具与模型（非本仓库依赖，仅用于产出数据）：**basalt** 推理服务（v0.8.0）、**Qwen** 系列模型（Qwen4-35B-A3B、Qwen3.8-Flash-Next，阿里巴巴）。
+基准测试用到的工具与模型（非本仓库依赖，仅用于产出数据）：**basalt** 推理服务（v0.8.0）、**Qwen** 系列模型（Qwen4-35B-A3B、Qwen3.8-Flash-Next，）。
 
 ## 免责声明
 
-- 这是**非官方内核驱动的替代方案**，实验性质：当前已用 DKMS 管理（内核升级自动重建/安装，需检查 `dkms status` 与 initramfs）；
-  出错时仍没有自动恢复路径（本机无 IPMI/看门狗），需要人工干预。
+- 这是**非官方内核驱动的替代方案**
 - 与 NVIDIA 无关联；所有商标属各自所有者。记录仅供学习参考，照做风险自负。
