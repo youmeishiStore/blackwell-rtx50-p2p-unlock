@@ -158,7 +158,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 - **作者**：CodingHoo
 - 驱动：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，clean-room Rust 实现，© QuixiAI / Eric Hartford）。
 - P2P 补丁：[aikitoria/open-gpu-kernel-modules](https://github.com/aikitoria/open-gpu-kernel-modules) 的 `patch-libcuda-p2p.py`。
-- GB20x 支持：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（本脚本默认 cherry-pick 其 3 个提交）。
+- GB20x 支持：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；本脚本默认带上其 3 个提交）。
 - 本脚本：作者 CodingHoo，© youmeishiStore（MIT）。
 
 ## 许可

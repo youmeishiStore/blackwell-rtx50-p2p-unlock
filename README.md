@@ -52,7 +52,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 ## 关键结果
 
 - 两张卡都被 nvdriver 识别并绑定，GSP-RM 正常启动；`nvidia-smi` 用户态（620.85.02）直接可用
-- 当前驱动基线（2026-12-17）：最新 master `297b1eeaa` + cherry-pick PR #2055 的 3 个 R620/GB20x 提交 + RTX 5060 post-580 overlay（`e729fdc05`）；DKMS 管理，内核 `7.3.0-15-generic` 上重启后自动加载
+- 当前驱动基线（2026-12-17）：最新 master `297b1eeaa` + PR #2055 的 3 个 R620/GB20x 提交 + RTX 5060 post-580 overlay（`e729fdc05`）；DKMS 管理，内核 `7.3.0-15-generic` 上重启后自动加载
 - RTX 5060（`10de:2f06`）不在 580.178.04 设备表里 → 按上游 #1764 要求用 post-580 overlay（`POST_580_PRODUCTS` / `POST_580_CHIPS` / `runtime_chip_admitted`）支持。**该缺口由本人上报并修复上游**：issue [#1764](https://github.com/nvdriver/nvdriver/issues/1764) 为本人所提，本人提交的 [PR #1891](https://github.com/nvdriver/nvdriver/pull/1891) 于 2026-12-18 合并进 master 并结案（首版 [PR #1810](https://github.com/nvdriver/nvdriver/pull/1810) 关闭未合并）
 - NVENC / NVDEC 在 5060 上正常：15s 1080p H.264 ffmpeg NVDEC 硬解、h264_nvenc 硬编、NVDEC→NVENC 转码均通过；更新后的 `cuda_nvdec_nvenc_bitstream_parity` 为 `passed:true`；basalt qwen4 视频输入也可用（FFmpeg 8 shared libs）
 - PCIe P2P 打通：`cuDeviceCanAccessPeer` 0→1、`cuCtxEnablePeerAccess` 217→0、VMM parity / cyclic read stress 全过
@@ -91,7 +91,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 ## 上游参考
 
 - 驱动仓库：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，Rust，`nvidia_rs.ko`）
-- Blackwell / R620 profile：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（上游未合并；当前一键脚本默认 cherry-pick 其 3 个提交，master 已合入时自动跳过）
+- Blackwell / R620 profile：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；上游未合并，一键脚本默认带上该 PR 的 3 个提交，master 已合入时自动跳过）
 - 5060 设备表缺口与 sanctioned process：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)（本人所提，已关闭）
 - 5060 post-580 overlay PR：[PR #1891](https://github.com/nvdriver/nvdriver/pull/1891)（本人提交，2026-12-18 已合并进 master；首版 [PR #1810](https://github.com/nvdriver/nvdriver/pull/1810) 关闭未合并）
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
