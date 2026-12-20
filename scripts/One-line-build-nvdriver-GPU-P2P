@@ -36,7 +36,7 @@
 #   -s SRC_DIR   用已有源码克隆（默认 <workdir>/src/nvdriver，缺则克隆）
 #   -p PATCH     应用额外 git 补丁（绝对路径；仅 #1891 合并前的基线需要，
 #                如 post-580 overlay；默认不带）
-#   --no-1549    不 cherry-pick GB20x GSP 补丁（PR #2055 = #1549 的 rebase 修复版，3 个提交；
+#   --no-gb20x   不 cherry-pick GB20x GSP 补丁（PR #2055，3 个提交；
 #                master 已合入该支持时自动跳过）
 #                （GB20x 卡——RTX 50 系等——别关：关了 GSP-RM 起不来）
 #   --no-uvm     不构建 nvidia_rs_uvm_bridge（仅 --build-only 模式相关）
@@ -55,7 +55,7 @@
 #   模式 2 拉 aikitoria <版本>-p2p 补丁：shell 做 docstring 对版；签名匹配由补丁脚本
 #   内部执行（失配拒绝→退出码非零→警告降级为模式 1 结果）。
 #
-# 默认基线：master + cherry-pick PR #2055 的 3 个 GB20x 提交（#1549 的 rebase 修复版；
+# 默认基线：master + cherry-pick PR #2055 的 3 个 GB20x 提交
 # 若 master 已含 GB20x on GMCAPI 支持则自动跳过）；overlay 不带（#1891 已在上游）。
 #
 # 产物：<workdir>/out/<内核>-<ref>/ 下 nvidia_rs*.ko（.zst 已解压）+ build-info.txt
@@ -84,7 +84,7 @@ REF="master"
 WORK_DIR=""
 SRC_DIR=""
 EXTRA_PATCH=""
-PATCH_1549=1
+PATCH_GB20X=1
 BUILD_UVM=1
 SKIP_PREP=0
 CHECK_ONLY=0
@@ -118,7 +118,7 @@ while [ $# -gt 0 ]; do
     -w) [ $# -ge 2 ] || die "-w 需要参数"; WORK_DIR="$2"; shift 2 ;;
     -s) [ $# -ge 2 ] || die "-s 需要参数"; SRC_DIR="$2"; shift 2 ;;
     -p) [ $# -ge 2 ] || die "-p 需要参数"; EXTRA_PATCH="$2"; shift 2 ;;
-    --no-1549) PATCH_1549=0; shift ;;
+    --no-gb20x) PATCH_GB20X=0; shift ;;
     --no-uvm) BUILD_UVM=0; shift ;;
     --skip-prep) SKIP_PREP=1; shift ;;
     --check-only) CHECK_ONLY=1; shift ;;
@@ -380,8 +380,8 @@ if [ "$SKIP_PREP" -eq 0 ]; then
   git -C "$SRC_DIR" checkout -B "$BRANCH" "$CHECKOUT_REV"
   log "基线 HEAD: $(git -C "$SRC_DIR" log --oneline -1)"
 
-  if [ "$PATCH_1549" -eq 1 ]; then
-    # master 若已含 GB20x on GMCAPI 支持（#1549 / 修复版 #2055 合入后），无需再打补丁
+  if [ "$PATCH_GB20X" -eq 1 ]; then
+    # master 若已含 GB20x on GMCAPI 支持（PR #2055 合入后），无需再打补丁
     if grep -A8 'fn gmc_family_check' "$SRC_DIR/src/nvidia/kernel/ga10x_gsp.rs" 2>/dev/null | grep -q 'Gb20x'; then
       log "master 已含 GB20x on GMCAPI 支持，跳过 cherry-pick"
     else
@@ -389,7 +389,7 @@ if [ "$SKIP_PREP" -eq 0 ]; then
       # "无法自动探测邮件地址"——构建仓属本脚本专用，缺省时补一个本地身份（不动全局）
       git -C "$SRC_DIR" config user.name >/dev/null 2>&1 || git -C "$SRC_DIR" config user.name "nvdriver-build"
       git -C "$SRC_DIR" config user.email >/dev/null 2>&1 || git -C "$SRC_DIR" config user.email "nvdriver-build@localhost"
-      log "cherry-pick PR #2055（#1549 的 rebase 修复版，3 个 GB20x 提交）..."
+      log "cherry-pick PR #2055（3 个 GB20x 提交）..."
       git -C "$SRC_DIR" fetch --depth 30 origin pull/2055/head:pr-2055 || die "PR #2055 拉取失败（上游 PR 不可用？查网络）"
       PR_COMMITS=$(git -C "$SRC_DIR" rev-list --reverse 'pr-2055~2..pr-2055') || die "PR #2055 历史不足 3 个提交"
       if ! git -C "$SRC_DIR" cherry-pick $PR_COMMITS; then
@@ -398,7 +398,7 @@ if [ "$SKIP_PREP" -eq 0 ]; then
       log "cherry-pick 完成"
     fi
   else
-    log "跳过 GB20x 补丁（--no-1549）"
+    log "跳过 GB20x 补丁（--no-gb20x）"
   fi
 
   if [ -n "$EXTRA_PATCH" ]; then
@@ -468,7 +468,7 @@ collect_artifacts() {  # $1 = 模式描述
     echo "headers   : ${BUILD_DIR:-?}"
     echo "ref       : $REF  HEAD=$(git -C "$SRC_DIR" rev-parse --short HEAD 2>/dev/null || echo '?')"
     echo "subject   : $(git -C "$SRC_DIR" log --oneline -1 2>/dev/null || echo '?')"
-    echo "cp-gb20x  : $([ "$PATCH_1549" = "1" ] && echo yes || echo no)"
+    echo "cp-gb20x  : $([ "$PATCH_GB20X" = "1" ] && echo yes || echo no)"
     echo
     for k in "$OUT_DIR"/*.ko; do
       [ -f "$k" ] || continue
