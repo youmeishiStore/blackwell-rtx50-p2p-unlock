@@ -1,11 +1,11 @@
 # 04 · 坑集（现象 → 判定 → 修法）
 
-只记踩过的坑。时间：2026-12-16/17，Ubuntu 26.10 + nvdriver（最新 master + PR #1549 R620 提交 + 5060 overlay）+ 620.85.02 用户态。
+只记踩过的坑。时间：2026-12-16/17，Ubuntu 26.10 + nvdriver（最新 master + PR #2055 R620 提交 + 5060 overlay）+ 620.85.02 用户态。
 
 ## 安装 / 构建
 
-- **旧版栈帧审计 1048 > 1024（历史）**：PR #1549 head 在 gcc 15.3 下 `pmu_bringup::run_runtime_engines` 生成 1048 B，旧记录把 `tools/check_kernel_module.py` 阈值改到 1152。当前 latest master 在 7.3.0-15 上最大栈 1016 B，**不需要**这个本地修改（上游 #1550 已修）。
-- **最新 master 直接 `ga10x_gsp_rm=620` 对 GB20x 失败**：日志 `gmc: a GMCAPI driver profile is for AD10x only`，GSP boot 返回 `-95`。原因是该 driver profile / GMCAPI 路径当前只允许 AD10x；GB20x 的 R620 支持还在 PR #1549。修法：在最新 master 上 cherry-pick 这 3 个提交，再接 5060 overlay：
+- **旧版栈帧审计 1048 > 1024（历史）**：早期 GB20x 提交在 gcc 15.3 下 `pmu_bringup::run_runtime_engines` 生成 1048 B，旧记录把 `tools/check_kernel_module.py` 阈值改到 1152。当前 latest master 在 7.3.0-15 上最大栈 1016 B，**不需要**这个本地修改（上游 #1550 已修）。
+- **最新 master 直接 `ga10x_gsp_rm=620` 对 GB20x 失败**：日志 `gmc: a GMCAPI driver profile is for AD10x only`，GSP boot 返回 `-95`。原因是该 driver profile / GMCAPI 路径当前只允许 AD10x；GB20x 的 R620 支持还在 PR #2055。修法：在最新 master 上 cherry-pick 这 3 个提交，再接 5060 overlay：
   - `d3436cc17`（GB202..GB207 class DB，注意新版 `Eng::Sec2` 是单例，旧 PR 的 `Sec2(0x26)` 要改成 `Sec2`）
   - `e92b06152`（256 字节 GSP_FMC_BOOT_PARAMS，启用 GB20x GMCAPI profile）
   - `da0aac20f`（R620 GB20x WPR2/heap/PMU/FRTS）
@@ -45,8 +45,8 @@
 
 ## 编解码 / NVENC / NVDEC（2026-12-17）
 
-- 旧版 PR #1549 代码（含旧版 cherry-pick #1578/#1617）在 5060 上：`nvEncOpenEncodeSessionEx` 后 CUDA `cuStreamSynchronize` 永不返回，GPU 中毒需重启。
-- 当前最新 master + PR #1549 R620 提交 + 5060 overlay：编解码恢复。旧 `parity-dbg` 的 `hwEncodeStatus=2` 是测试程序 bug（真实 libnvidia-encode 在完成帧上返回 2，上游修在 `d5f2ab552` / #1628 / #1723）；用最新 `tools/cuda_nvdec_nvenc_bitstream_parity.c` 重编后 5060 结果为 `passed:true`（NVENC 4 帧 7516 B，NVDEC 4/4，YUV 393216 B）。
+- 旧版 GB20x 提交代码（含旧版 cherry-pick #1578/#1617）在 5060 上：`nvEncOpenEncodeSessionEx` 后 CUDA `cuStreamSynchronize` 永不返回，GPU 中毒需重启。
+- 当前最新 master + PR #2055 R620 提交 + 5060 overlay：编解码恢复。旧 `parity-dbg` 的 `hwEncodeStatus=2` 是测试程序 bug（真实 libnvidia-encode 在完成帧上返回 2，上游修在 `d5f2ab552` / #1628 / #1723）；用最新 `tools/cuda_nvdec_nvenc_bitstream_parity.c` 重编后 5060 结果为 `passed:true`（NVENC 4 帧 7516 B，NVDEC 4/4，YUV 393216 B）。
 - 实测 15s 1080p H.264 视频（`聚宝仙盆` 源片切片）在 5060 上：ffmpeg NVDEC 硬解成功、h264_nvenc 硬编成功、NVDEC→NVENC 组合转码成功；basalt qwen4 视频输入也可用。
 - basalt 的 FFmpeg：basalt 不打包 FFmpeg，运行时 dlopen 系统 shared libs；Ubuntu apt 的 `libavformat62/libavcodec62/libavutil60/libswscale9`（FFmpeg 8.1.2）满足要求，日志应显示 `video on, FFmpeg 8 (...)`。`/usr/local/bin/ffmpeg` 的静态 CLI 不会被 basalt 使用。
 

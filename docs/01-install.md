@@ -12,15 +12,15 @@
 当前 Ubuntu 机上使用的源码与构建：
 
 - 基准：`origin/master` = `297b1eeaa`
-- cherry-pick PR [#1549](https://github.com/nvdriver/nvdriver/pull/1549) 的 3 个 R620/GB20x 提交：
-  - `d3436cc17` profile(620.85.02)：GB202..GB207 class DB
-  - `e92b06152` 256 字节 GSP_FMC_BOOT_PARAMS，启用 GB20x 的 GMCAPI profile
-  - `da0aac20f` R620 GB20x WPR2 heap、non-WPR heap、PMU reserve、FRTS offset
+- cherry-pick PR [#2055](https://github.com/nvdriver/nvdriver/pull/2055) 的 3 个 R620/GB20x 提交：
+  - `99193ef` profile(620.85.02)：GB202..GB207 class DB
+  - `63aecb5` 256 字节 GSP_FMC_BOOT_PARAMS，启用 GB20x 的 GMCAPI profile
+  - `d115cd2` R620 GB20x WPR2 heap、non-WPR heap、PMU reserve、FRTS offset
 - 加 RTX 5060 post-580 overlay：`e729fdc05`（上游 PR [#1891](https://github.com/nvdriver/nvdriver/pull/1891)，2026-12-18 已合并）
 - 本地集成分支：`local/latest-r620`（工作树 `~/nvdriver-r620`），DKMS 源目录 `/usr/src/nvdriver-0.3.2`
 - 安装方式：**DKMS**，内核升级后自动重建；不再手工把 .ko 复制到 `/lib/modules/.../updates/nvdriver`
 
-> 最新 `master` 单用 `ga10x_gsp_rm=620` 会拒绝 GB20x：日志 `gmc: a GMCAPI driver profile is for AD10x only`，GSP boot 返回 `-95`。PR #1549 三个提交目前仍未合并，因此本地必须带上它们，才能用 R620 GSP-RM / 620.85.02 用户态。
+> 最新 `master` 单用 `ga10x_gsp_rm=620` 会拒绝 GB20x：日志 `gmc: a GMCAPI driver profile is for AD10x only`，GSP boot 返回 `-95`。PR #2055 三个提交目前仍未合并，因此本地必须带上它们，才能用 R620 GSP-RM / 620.85.02 用户态。
 
 ## RTX 5060（10de:2f06）设备表支持
 
@@ -40,11 +40,11 @@
 
 完整 diff 见 [`patches/nvdriver-issue-1764-post-580-overlay.patch`](../patches/nvdriver-issue-1764-post-580-overlay.patch)。
 
-> 旧版 `patches/nvdriver-blackwell-local.patch` 是历史补丁（PR #1549 head `da0aac20f` 上直接改 `generated.rs` + 栈阈值 1152），不要再用于当前 master。
+> 旧版 `patches/nvdriver-blackwell-local.patch` 是历史补丁（早期 GB20x 基线上直接改 `generated.rs` + 栈阈值 1152），不要再用于当前 master。
 
 ## 构建与 DKMS 安装
 
-旧版 PR #1549 时期需要本地把栈阈值 1024→1152（`pmu_bringup::run_runtime_engines` 1048 B）；当前 master 在 7.3.0-15 上最大栈 1016 B，已不需要。
+早期本地改动曾把栈阈值 1024→1152（`pmu_bringup::run_runtime_engines` 1048 B）；当前 master 在 7.3.0-15 上最大栈 1016 B，已不需要。
 
 DKMS 源准备：
 

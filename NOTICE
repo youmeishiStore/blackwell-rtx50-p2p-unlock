@@ -11,7 +11,7 @@ The nvidia_rs.ko in the Release is a compiled derivative of:
 
   Project    : nvdriver/nvdriver — https://github.com/nvdriver/nvdriver
   Copyright  : (c) 2026 QuixiAI / Eric Hartford
-  Base       : PR #1549, head da0aac20f (R620 620.85.02 Blackwell profile)
+  Base       : PR #2055, head d115cd2 (R620 620.85.02 Blackwell profile)
 
   Local modifications (not yet upstreamed):
     - Added RTX 5060 (10de:2f06, GB205) product entry + CHIPS
@@ -20,7 +20,7 @@ The nvidia_rs.ko in the Release is a compiled derivative of:
       (gcc 15.3 codegen; fixed upstream in nvdriver #1550)
 
     Full diff of these local changes: patches/nvdriver-blackwell-local.patch
-    (applies to nvdriver da0aac20f via `git apply` / `patch -p1`).
+    (applies to nvdriver d115cd2 via `git apply` / `patch -p1`).
 
 
 == Current build — kernel 7.3.0-15-generic (DKMS + GitHub Release asset nvidia_rs-k7.3.0-15-generic.ko) ==
@@ -30,15 +30,15 @@ compiled asset in Release nvidia-rs-k7.3.0-15-gb20x are derivatives of:
 
   Project    : nvdriver/nvdriver — https://github.com/nvdriver/nvdriver
   Copyright  : (c) 2026 QuixiAI / Eric Hartford
-  Base       : origin/master 297b1eeaa + cherry-picks from PR #1549
+  Base       : origin/master 297b1eeaa + cherry-picks from PR #2055
                  d3436cc17 (GB202..GB207 class DBs)
                  e92b06152 (256-byte GSP_FMC_BOOT_PARAMS, GB20x GMCAPI)
-                 da0aac20f (R620 GB20x WPR2/heap/PMU/FRTS)
+                 d115cd2 (R620 GB20x WPR2/heap/PMU/FRTS)
                + post-580 RTX 5060 overlay e729fdc05 (PR #1891, merged 2026-12-18)
 
   The only local overlay diff relative to that base is:
     patches/nvdriver-issue-1764-post-580-overlay.patch
-  (PR #1549 commits are fetched/cherry-picked from upstream; the overlay adds
+  (PR #2055 commits are fetched/cherry-picked from upstream; the overlay adds
   POST_580_PRODUCTS, POST_580_CHIPS, runtime_chip_admitted, and the
   KernelGpu::prepare admission hook without modifying abi/hardware fixtures.)
 

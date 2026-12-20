@@ -59,7 +59,7 @@ index 400b98d43..2193e8274 100644
 +++ b/tools/check_kernel_module.py
 @@ -1,4 +1,5 @@
  #!/usr/bin/env python3
-+# LOCAL DEVIATION 2026-12-16 (local trial): stack gate 1024->1152; gcc15.3 codegen yields a 1048B frame in pmu_bringup::run_runtime_engines, a function untouched by PR #1549. Local audit verdict only; module binary unchanged.
++# LOCAL DEVIATION 2026-12-16 (local trial): stack gate 1024->1152; gcc15.3 codegen yields a 1048B frame in pmu_bringup::run_runtime_engines, a function untouched by PR #2055. Local audit verdict only; module binary unchanged.
  """Check the built diagnostic module before any load; no hardware access."""
  import hashlib,json,os,re,shutil,struct,subprocess,sys
  from pathlib import Path
