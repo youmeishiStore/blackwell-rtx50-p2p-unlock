@@ -57,6 +57,19 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 - NVENC / NVDEC 在 5060 上正常：15s 1080p H.264 ffmpeg NVDEC 硬解、h264_nvenc 硬编、NVDEC→NVENC 转码均通过；更新后的 `cuda_nvdec_nvenc_bitstream_parity` 为 `passed:true`；basalt qwen4 视频输入也可用（FFmpeg 8 shared libs）
 - PCIe P2P 打通：`cuDeviceCanAccessPeer` 0→1、`cuCtxEnablePeerAccess` 217→0、VMM parity / cyclic read stress 全过
 - basalt 双卡 peer 实测：解码 conv +38% / struct +87% / prose +40%，prefill 无收益（数据见下节）
+- 2026-12-20：Ubuntu 已回滚到官方 620.85.02 驱动（nvdriver 移除）；官方驱动实测见下节
+
+## 官方驱动（stock 620.85.02）实测
+
+2026-12-20 把机器从 nvdriver 回滚回官方驱动后（内核模块：官方 open 620.85.02，DKMS 管理，`7.3.0-15-generic`；用户态：官方 620.85.02 `.run`），按与 nvdriver 相同的口径复测：
+
+- **识别 / 驱动**：`nvidia-smi` 两张卡在列（KMD 620.85.02，CUDA UMD 13.5）；`lspci -k` 两卡 `Kernel driver in use: nvidia`；`nvidia_rs` 已卸载；两卡均 headless（`display_active=Disabled`，显示走 DG1/i915）
+- **CUDA**（`nvcc 13.5.79`，`-arch=sm_120`）：两卡 `vecadd PASS`；D2D 拷贝 **5070 Ti 382.5 GB/s / 5060 192.3 GB/s**；H2D ≈10.3 GB/s、D2H ≈5.8 GB/s（pageable 内存测得）；cc 12.0，SM 70 / 30，可见显存 15.53 / 7.59 GiB
+- **P2P：官方驱动不支持** —— `nvidia-smi topo -p2p r` 两对全 `NS`；`cudaDeviceCanAccessPeer` 0→1 = 0、1→0 = 0；VMM parity `can_p2p_01/10 = 0`、`cuMemSetAccess` = 101、`cuMemPoolSetAccess` = 217。换补丁版 libcuda（`~/libcuda-p2p` + `LD_LIBRARY_PATH`）结果不变——官方内核/用户态在 GeForce 上直接封了跨芯片 P2P，单靠用户态补丁打不开（要 nvdriver 内核放行）
+- **NVENC / NVDEC**（ffmpeg n9.1）：`h264_nvenc` 15 s 1080p30 编码 1.30 s（≈346 fps，12435459 B），`-hwaccel cuda` 解码 0.62 s（≈726 fps），NVDEC→NVENC 转码 1.12 s；`hevc_nvenc` 720p 正常；`h264_cuvid` / `hevc_cuvid` / `av1_cuvid` 解码器齐全
+- **PCIe**：最高 Gen4；5070 Ti 最大 x16、5060 最大 x8（空闲 P8 时会降速，实测瞬时 5070 Ti 2×8 / 5060 4×8）；两卡拓扑仍 PHB
+- **IOMMU**：内核参数 `iommu=pt`，43 个 iommu group 全部 identity
+- 结论：官方驱动下双卡计算、显存带宽、编解码都正常，但 P2P 不可用——这正是换 nvdriver 的动机
 
 ## 双卡实测（basalt：单卡 vs 双卡 peer）
 
