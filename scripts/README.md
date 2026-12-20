@@ -118,7 +118,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 -w WORKDIR   工作目录（默认 <脚本目录>/build，内含 src/ out/）
 -s SRC_DIR   用已有源码克隆（默认 <workdir>/src/nvdriver，缺则克隆）
 -p PATCH     应用额外 git 补丁（绝对路径；仅 #1891 合并前的基线需要，默认不带）
---no-1549    不 cherry-pick PR #1549 的 3 个 GB20x 提交（RTX 50 系等 GB20x 卡别关：关了 GSP-RM 起不来）
+--no-1549    不打 GB20x GSP 补丁（PR #2055 = #1549 的 rebase 修复版，3 个提交；master 已合入时自动跳过）（RTX 50 系等 GB20x 卡别关：关了 GSP-RM 起不来）
 --no-uvm     不构建 nvidia_rs_uvm_bridge（仅 --build-only 模式相关）
 --skip-prep  跳过源码准备（手动解完 cherry-pick 冲突后续跑用）
 --check-only 只跑检测，展示汇总后退出（不构建不安装）
@@ -158,7 +158,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 - **作者**：CodingHoo
 - 驱动：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，clean-room Rust 实现，© QuixiAI / Eric Hartford）。
 - P2P 补丁：[aikitoria/open-gpu-kernel-modules](https://github.com/aikitoria/open-gpu-kernel-modules) 的 `patch-libcuda-p2p.py`。
-- GB20x 支持：cherry-pick 自 nvdriver PR #1549。
+- GB20x 支持：来自 nvdriver PR #1549（原作者 HemangKumawat）及其 rebase 修复版 [PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（本脚本默认 cherry-pick 修复版）。
 - 本脚本：作者 CodingHoo，© youmeishiStore（MIT）。
 
 ## 许可

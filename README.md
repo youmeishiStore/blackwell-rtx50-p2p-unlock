@@ -91,7 +91,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/youmeishiStore/blackwell-rtx
 ## 上游参考
 
 - 驱动仓库：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，Rust，`nvidia_rs.ko`）
-- Blackwell / R620 profile：[PR #1549](https://github.com/nvdriver/nvdriver/pull/1549)（仍未合并；当前构建在最新 master 上 cherry-pick 其 `d3436cc17` / `e92b06152` / `da0aac20f`）
+- Blackwell / R620 profile：[PR #1549](https://github.com/nvdriver/nvdriver/pull/1549) 及 rebase 修复版 [PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（上游均未合并；当前一键脚本默认 cherry-pick #2055 的 3 个提交，master 已合入时自动跳过）
 - 5060 设备表缺口与 sanctioned process：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)（本人所提，已关闭）
 - 5060 post-580 overlay PR：[PR #1891](https://github.com/nvdriver/nvdriver/pull/1891)（本人提交，2026-12-18 已合并进 master；首版 [PR #1810](https://github.com/nvdriver/nvdriver/pull/1810) 关闭未合并）
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
