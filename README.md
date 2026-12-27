@@ -8,7 +8,7 @@
 
 ## 一键安装脚本 · One-line Install
 
-不想手动一步步折腾的，仓库自带一键脚本 [`scripts/One-line-build-nvdriver-GPU-P2P`](scripts/One-line-build-nvdriver-GPU-P2P)（详细说明见 [`scripts/README.md`](scripts/README.md)）。
+不想手动一步步折腾的，仓库自带一键脚本 [`scripts/One-line-build-nvdriver-GPU-P2P`](scripts/One-line-build-nvdriver-GPU-P2P)（详细说明见 [`scripts/install-guide.md`](scripts/install-guide.md)）。
 
 **一键运行**（三步）：
 
@@ -26,7 +26,7 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 
 跑起来先出检测汇总，再进菜单：**①** 只装驱动 **②** 装驱动 + 打 P2P 补丁并验证 **③** 什么也不做退出。
 
-> ⚠️ **使用前必读**：这**不是**通用驱动安装器——仅适用 **Debian/Ubuntu 系 + x86_64 + nvdriver 硬件表收录的 NVIDIA 卡**，且需**已装 stock NVIDIA 用户态驱动**；**请用未接显示器的 headless 卡**（避免显示器异常）。适用边界（RTX 20–50 系）、支持列表与风险见 [`scripts/README.md`](scripts/README.md)。
+> ⚠️ **使用前必读**：这**不是**通用驱动安装器——仅适用 **Debian/Ubuntu 系 + x86_64 + nvdriver 硬件表收录的 NVIDIA 卡**，且需**已装 stock NVIDIA 用户态驱动**；**请用未接显示器的 headless 卡**（避免显示器异常）。适用边界（RTX 20–50 系）、支持列表与风险见 [`scripts/install-guide.md`](scripts/install-guide.md)。
 
 > 🔄 **无 DKMS · 升级内核需重跑**：一键安装**不配置 DKMS**，只为**当前运行的内核**编译并安装驱动。**内核升级后 `nvidia_rs.ko` 不会自动重编**——需重启进新内核后**重新跑一遍一键脚本**。
 >
@@ -37,7 +37,7 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 > 4. **可选安装**：调上游 `install.sh` 完成安装（需 root）；
 > 5. **可选 GPU P2P**：菜单选择是否打 GPU P2P 补丁（异构双卡 peer 直连）并验证。
 
-> 🖥️ **非 580 驱动的图形显示**：上游 Stage 2（rust 版 `nvidia_rs_modeset`/`nvidia_rs_drm`，不依赖 stock 模块）**仅支持 580**。安装 615/620/621（driver profile）时，脚本会把它们从自动加载列表移除——若本机只有 NVIDIA 显卡，桌面回退到 **simpledrm 软件绘制**（计算/P2P 不受影响）；如机器有核显或其他显卡承担显示，请自行安装并设置其驱动（桌面会用那块卡，而非 simpledrm）。620 硬件加速桌面需上游 Stage 1（详见 [`scripts/README.md`](scripts/README.md)）。
+> 🖥️ **非 580 驱动的图形显示**：上游 Stage 2（rust 版 `nvidia_rs_modeset`/`nvidia_rs_drm`，不依赖 stock 模块）**仅支持 580**。安装 615/620/621（driver profile）时，脚本会把它们从自动加载列表移除——若本机只有 NVIDIA 显卡，桌面回退到 **simpledrm 软件绘制**（计算/P2P 不受影响）；如机器有核显或其他显卡承担显示，请自行安装并设置其驱动（桌面会用那块卡，而非 simpledrm）。620 硬件加速桌面需上游 Stage 1（详见 [`scripts/install-guide.md`](scripts/install-guide.md)）。
 
 ## 硬件
 
@@ -147,7 +147,7 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 
 | 文档                                               | 内容                                                 |
 | ------------------------------------------------ | -------------------------------------------------- |
-| [scripts/README.md](scripts/README.md)           | nvdriver 一键安装脚本：适用边界、8 道闸门、支持硬件、风险（手动构建过程见 git 历史） |
+| [scripts/install-guide.md](scripts/install-guide.md)           | nvdriver 一键安装脚本：适用边界、8 道闸门、支持硬件、风险（手动构建过程见 git 历史） |
 | [docs/p2p-key-points.md](docs/p2p-key-points.md) | P2P 要点：硬件前提、官方驱动封什么/不封什么、libcuda 补丁与接入、验证、收益在哪     |
 
 ## 上游参考
