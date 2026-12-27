@@ -656,6 +656,19 @@ if [ -f "$STOCK_ML" ] && grep -qE '^[[:space:]]*(nvidia|nvidia-modeset|nvidia-dr
   log "已禁用 stock 开机加载列表: $STOCK_ML → ${STOCK_ML}.disabled-nvdriver（重启后黑名单才能生效）"
 fi
 
+# Stage 2（rust 版 nvidia_rs_drm/nvidia_rs_modeset，无 stock 模块）上游仅支持 580。
+# 对 driver profile（615/620/621）：若把它们留在自动加载列表，nvidia_rs_drm 会顶替 simpledrm，
+# GNOME Wayland 走 NVIDIA EGL（libnvidia-eglcore）时在 620 profile 上 segfault 循环
+# （2026-12-27 实测）。从列表移除，桌面退回 simpledrm；计算/P2P 仍走 nvidia_rs 不受影响。
+NV_MOD_ML=/etc/modules-load.d/nvdriver.conf
+if [ "$NV_MAJOR" != "580" ] && [ -f "$NV_MOD_ML" ] \
+  && grep -qE '^[[:space:]]*(nvidia_rs_drm|nvidia_rs_modeset|nvidia_rs_modeset_bridge)[[:space:]]*$' "$NV_MOD_ML"; then
+  cp -a "$NV_MOD_ML" "${NV_MOD_ML}.bak-$(date +%Y%m%d-%H%M%S)"
+  grep -vE '^[[:space:]]*(nvidia_rs_drm|nvidia_rs_modeset|nvidia_rs_modeset_bridge)[[:space:]]*$' "$NV_MOD_ML" > "${NV_MOD_ML}.tmp" \
+    && mv "${NV_MOD_ML}.tmp" "$NV_MOD_ML"
+  log "已从 $NV_MOD_ML 移除 nvidia_rs_drm/nvidia_rs_modeset（$NV_MAJOR 为 driver profile，Stage 2 仅 580 支持；重启后桌面用 simpledrm，计算不受影响）"
+fi
+
 # initrd 里别带 stock nvidia 驱动模块：dracut 可能把 nvidia.ko/nvidia-modeset/nvidia-uvm 打进
 # initrd，开机早期 udev 就会加载它们（此时 modprobe 黑名单尚未生效），导致 stock 驱动抢先加载。
 # 有 dracut 就写 omit 配置并重建 initrd；否则用 update-initramfs。

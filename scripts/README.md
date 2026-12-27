@@ -152,6 +152,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 - **只为当前运行内核构建**：换内核 = 重启到新内核后再跑一遍。
 - **root 边界**：检测/构建阶段尽量用户态（系统组件真缺才 root 装一次，打印精确命令）；安装阶段（菜单模式 1/2）需 root——`install.sh` 做系统修改。
 - **cherry-pick 冲突会中止**：到源码目录解决后 `git cherry-pick --continue`，再 `--skip-prep` 重跑。
+- **driver profile（615/620/621）下的桌面**：Stage 2（rust 版 `nvidia_rs_modeset`/`nvidia_rs_drm`）上游只支持 580。脚本在非 580 下会把它们从 `/etc/modules-load.d/nvdriver.conf` 自动加载列表移除（否则 `nvidia_rs_drm` 顶替 simpledrm、GNOME 在 `libnvidia-eglcore` 崩溃循环），桌面退回 simpledrm（软件绘制），计算/P2P 不受影响。要硬件加速桌面需上游 Stage 1（`make modeset-bridge NV_RS_MODESET_RELEASE=<release>` + stock nvidia-modeset/drm；620.85.02 还需上游 PR #3244/#3245）。
 - **不支持 clang 构建的内核**。
 - **P2P 需 CPU 直连 PCIe 插槽**：插槽布线是硬前提，软件补丁救不了布线（走南桥/PCH 的槽开不了 GPU P2P）。
 
