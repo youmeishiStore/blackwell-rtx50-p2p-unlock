@@ -21,7 +21,9 @@
 > **⚠️ 显示器风险（重要）：不要在接了显示器（正在输出画面）的显卡上跑本脚本。**
 > 脚本会**替换内核驱动**；若目标卡正负责显示输出，装后可能**显示异常 / 黑屏 / 无信号**。
 > 请用**未接显示器的 headless 卡**做计算，显示输出交给别的卡或核显
-> （本仓库实测即如此：显示由 Intel DG1 亮机卡承担，两张 Blackwell 卡纯 headless 计算）。
+> （本仓库早期实测如此：显示由 Intel DG1 亮机卡承担；DG1 已于 2026-12-26 拔除，现三台显示器接 5060，
+> 2026-12-27 在 7.3.0-23 + nvdriver master 下 `nvidia_rs_drm`/`nvidia_rs_modeset` 驱动 + gnome-shell 实测正常——
+> 但显示仍属实验路径，能避则避）。
 
 ## 这是什么
 
@@ -55,7 +57,7 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 > ⚠️ `sudo bash <(curl …)` 不行（fd 被关）；按上面的顺序：先落盘，再 `sudo bash 脚本`。
 
 东西都落在**脚本所在目录（或你运行命令的当前目录）的 `build/`** 下（源码 / 产物 / 日志）；
-rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda 副本放 `~/libcuda-p2p`（**不动系统原库**）。
+rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda 副本放 `~/libcuda-p2p`（**不动系统原库**；注意是**跑脚本那个用户**的 home——用 `sudo bash` 直接跑时为 `/root/libcuda-p2p`，普通用户接入时 `LD_LIBRARY_PATH` 要指到对应目录）。
 
 ## 系统要求（硬闸门）
 
@@ -95,7 +97,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 **如实说（防误导）：**
 
 - **P2P 只在 RTX 50 / Blackwell 异构双卡实测过**（如 5070 Ti + 5060）。**理论上支持上表全部显卡，但 20/30/40 系及跨代组合没有实际测试**——能否 P2P 还取决于芯片能力与 PCIe 拓扑，**欢迎勇敢测试**、欢迎回报结果。
-- **判定口径**：脚本拿显卡 PCI 设备 ID 去 nvdriver 源码硬件表查（grep 整棵 `src/`），表里没有 → 拒绝编译。个别卡（如某些 GB20x / RTX 5060 变体）走专门 overlay 路径，**“不在具名产品表” ≠ “不支持”**。
+- **判定口径**：脚本拿显卡 PCI 设备 ID 去 nvdriver 源码硬件表查（grep 整棵 `src/`），表里没有 → 拒绝编译。个别卡（如 RTX 5060 0x2f06）历史上需要 post-580 overlay；PR #1891 已于 2026-12-18 合入 master，2026-12-27 实测 master 无需额外补丁。**“不在具名产品表” ≠ “不支持”**。
 - **P2P 硬件前提**：两卡挂 CPU 直连 PCIe 插槽 + 非 translating IOMMU（`iommu=pt`）；走南桥/PCH 开不了。
 - **想确认你的卡**：跑 `--check-only` 看汇总，或拿 PCI ID 对照 nvdriver 源码硬件表。
 
@@ -118,7 +120,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 -w WORKDIR   工作目录（默认 <脚本目录>/build，内含 src/ out/）
 -s SRC_DIR   用已有源码克隆（默认 <workdir>/src/nvdriver，缺则克隆）
 -p PATCH     应用额外 git 补丁（绝对路径；仅 #1891 合并前的基线需要，默认不带）
---no-gb20x   不打 GB20x GSP 补丁（PR #2055，3 个提交；master 已合入时自动跳过）（RTX 50 系等 GB20x 卡别关：关了 GSP-RM 起不来）
+--no-gb20x   不打 GB20x GSP 补丁（PR #2055 的 3 个提交；master 已原生支持时自动跳过）（RTX 50 系等 GB20x 卡别关：关了 GSP-RM 起不来）
 --no-uvm     不构建 nvidia_rs_uvm_bridge（仅 --build-only 模式相关）
 --skip-prep  跳过源码准备（手动解完 cherry-pick 冲突后续跑用）
 --check-only 只跑检测，展示汇总后退出（不构建不安装）
@@ -158,7 +160,7 @@ rustup 装到 `~/.cargo`（用户态免 root），P2P 打补丁后的 libcuda �
 - **作者**：CodingHoo
 - 驱动：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，clean-room Rust 实现，© QuixiAI / Eric Hartford）。
 - P2P 补丁：[aikitoria/open-gpu-kernel-modules](https://github.com/aikitoria/open-gpu-kernel-modules) 的 `patch-libcuda-p2p.py`。
-- GB20x 支持：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；本脚本默认带上其 3 个提交）。
+- GB20x 支持：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；PR 仍 open，master 已原生支持 GB20x on GMCAPI，脚本自动检测，仅旧基线才 cherry-pick 其 3 个提交）。
 - 本脚本：作者 CodingHoo，© youmeishiStore（MIT）。
 
 ## 许可
