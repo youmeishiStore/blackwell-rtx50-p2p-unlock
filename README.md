@@ -37,6 +37,8 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 > 4. **可选安装**：调上游 `install.sh` 完成安装（需 root）；
 > 5. **可选 GPU P2P**：菜单选择是否打 GPU P2P 补丁（异构双卡 peer 直连）并验证。
 
+> 🖥️ **非 580 驱动的图形显示**：上游 Stage 2（rust 版 `nvidia_rs_modeset`/`nvidia_rs_drm`，不依赖 stock 模块）**仅支持 580**。安装 615/620/621（driver profile）时，脚本会把它们从自动加载列表移除——若本机只有 NVIDIA 显卡，桌面回退到 **simpledrm 软件绘制**（计算/P2P 不受影响）；如机器有核显或其他显卡承担显示，请自行安装并设置其驱动（桌面会用那块卡，而非 simpledrm）。620 硬件加速桌面需上游 Stage 1（详见 [`scripts/README.md`](scripts/README.md)）。
+
 ## 硬件
 
 | 设备                                                     | PCI ID      | 芯片    | 角色                            |
