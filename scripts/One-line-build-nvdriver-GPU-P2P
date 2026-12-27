@@ -36,11 +36,8 @@
 #   -s SRC_DIR   用已有源码克隆（默认 <workdir>/src/nvdriver，缺则克隆）
 #   -p PATCH     应用额外 git 补丁（绝对路径；仅 #1891 合并前的基线需要，
 #                如 post-580 overlay；默认不带）
-#   --no-gb20x   不 cherry-pick GB20x GSP 补丁（PR #2055，3 个提交；
-#                master 已合入该支持时自动跳过）
-#                （GB20x 卡——RTX 50 系等——别关：关了 GSP-RM 起不来）
 #   --no-uvm     不构建 nvidia_rs_uvm_bridge（仅 --build-only 模式相关）
-#   --skip-prep  跳过源码准备（手动解完 cherry-pick 冲突后续跑用）
+#   --skip-prep  跳过源码准备（沿用已有 $SRC_DIR 当前状态继续）
 #   --check-only 只跑检测，展示汇总后退出（不构建不安装）
 #   --build-only 只构建 .ko 产物后退出（跳过安装菜单）
 #   -h           帮助
@@ -55,8 +52,7 @@
 #   模式 2 拉 aikitoria <版本>-p2p 补丁：shell 做 docstring 对版；签名匹配由补丁脚本
 #   内部执行（失配拒绝→退出码非零→警告降级为模式 1 结果）。
 #
-# 默认基线：master + cherry-pick PR #2055 的 3 个 GB20x 提交
-# 若 master 已含 GB20x on GMCAPI 支持则自动跳过）；overlay 不带（#1891 已在上游）。
+# 默认基线：master（GB20x / R620 支持已内置；overlay 不带）。
 #
 # 产物：<workdir>/out/<内核>-<ref>/ 下 nvidia_rs*.ko（.zst 已解压）+ build-info.txt
 #       + sha256sums.txt；构建日志同目录。
@@ -66,7 +62,6 @@
 #   * 克隆源码需 GitHub 连通；cargo 依赖需 crates.io 可达；.venv 装依赖需 PyPI/镜像可达
 #   * root 边界：检测/构建阶段尽量用户态（系统组件真缺才 root 装一次）；
 #     安装阶段（菜单模式 1/2）需 root——install.sh 做系统修改
-#   * cherry-pick 冲突会中止：到源码目录解决后 git cherry-pick --continue，再 --skip-prep 重跑
 #   * 不支持 clang 构建的内核
 #   * Secure Boot 开启时：install.sh 尝试 MOK 签名（无已注册密钥会中止）——
 #     最简是固件里关 SB，或保持 SB 并注册 MOK 密钥（脚本会提示）
@@ -87,7 +82,6 @@ REF="master"
 WORK_DIR=""
 SRC_DIR=""
 EXTRA_PATCH=""
-PATCH_GB20X=1
 BUILD_UVM=1
 SKIP_PREP=0
 CHECK_ONLY=0
@@ -121,7 +115,6 @@ while [ $# -gt 0 ]; do
     -w) [ $# -ge 2 ] || die "-w 需要参数"; WORK_DIR="$2"; shift 2 ;;
     -s) [ $# -ge 2 ] || die "-s 需要参数"; SRC_DIR="$2"; shift 2 ;;
     -p) [ $# -ge 2 ] || die "-p 需要参数"; EXTRA_PATCH="$2"; shift 2 ;;
-    --no-gb20x) PATCH_GB20X=0; shift ;;
     --no-uvm) BUILD_UVM=0; shift ;;
     --skip-prep) SKIP_PREP=1; shift ;;
     --check-only) CHECK_ONLY=1; shift ;;
@@ -389,37 +382,6 @@ if [ "$SKIP_PREP" -eq 0 ]; then
   git -C "$SRC_DIR" checkout -B "$BRANCH" "$CHECKOUT_REV"
   log "基线 HEAD: $(git -C "$SRC_DIR" log --oneline -1)"
 
-  if [ "$PATCH_GB20X" -eq 1 ]; then
-    # master 若已含 GB20x on GMCAPI 支持（PR #2055 合入后），无需再打补丁
-    # 旧写法：gmc_family_check 内联匹配 Gb20x；新写法（2026-12 重构后）：
-    # gmc_family_check 走 DriverProfile::boots()，GB20x 支持体现为
-    # ga10x_gsp.rs 里的 gsp_bootloader_gb20x 与 profile.rs 里的 Gb20x
-    if grep -A8 'fn gmc_family_check' "$SRC_DIR/src/nvidia/kernel/ga10x_gsp.rs" 2>/dev/null | grep -q 'Gb20x' \
-      || { grep -q 'gsp_bootloader_gb20x' "$SRC_DIR/src/nvidia/kernel/ga10x_gsp.rs" 2>/dev/null \
-        && grep -q 'Gb20x' "$SRC_DIR/src/nvidia/src/profile.rs" 2>/dev/null; }; then
-      log "master 已含 GB20x on GMCAPI 支持，跳过 cherry-pick"
-    else
-      # 提交身份：CodingHoo（与 PR #2055 原作者一致；构建仓专用，不动全局）
-      git -C "$SRC_DIR" config user.name "CodingHoo"
-      git -C "$SRC_DIR" config user.email "112304477+youmeishiStore@users.noreply.github.com"
-      log "cherry-pick PR #2055（3 个 GB20x 提交）..."
-      git -C "$SRC_DIR" fetch --progress --depth 30 origin pull/2055/head:pr-2055 || die "PR #2055 拉取失败（上游 PR 不可用？查网络）"
-      PR_BASE=$(git -C "$SRC_DIR" merge-base HEAD pr-2055 2>/dev/null || true)
-      if [ -z "$PR_BASE" ]; then
-        PR_BASE=$(git -C "$SRC_DIR" rev-parse 'pr-2055~3' 2>/dev/null || true)
-      fi
-      [ -n "$PR_BASE" ] || die "PR #2055 历史不足 3 个提交"
-      PR_COMMITS=$(git -C "$SRC_DIR" rev-list --reverse "$PR_BASE..pr-2055") || die "PR #2055 提交列表失败"
-      [ -n "$PR_COMMITS" ] || die "PR #2055 没有可 cherry-pick 的提交"
-      if ! git -C "$SRC_DIR" cherry-pick $PR_COMMITS; then
-        die "cherry-pick 冲突：到 $SRC_DIR 解决后 git cherry-pick --continue，再 --skip-prep 重跑"
-      fi
-      log "cherry-pick 完成"
-    fi
-  else
-    log "跳过 GB20x 补丁（--no-gb20x）"
-  fi
-
   if [ -n "$EXTRA_PATCH" ]; then
     [ -f "$EXTRA_PATCH" ] || die "补丁文件不存在: $EXTRA_PATCH"
     git -C "$SRC_DIR" apply "$EXTRA_PATCH" || die "补丁应用失败: $EXTRA_PATCH"
@@ -487,7 +449,6 @@ collect_artifacts() {  # $1 = 模式描述
     echo "headers   : ${BUILD_DIR:-?}"
     echo "ref       : $REF  HEAD=$(git -C "$SRC_DIR" rev-parse --short HEAD 2>/dev/null || echo '?')"
     echo "subject   : $(git -C "$SRC_DIR" log --oneline -1 2>/dev/null || echo '?')"
-    echo "cp-gb20x  : $([ "$PATCH_GB20X" = "1" ] && echo yes || echo no)"
     echo
     for k in "$OUT_DIR"/*.ko; do
       [ -f "$k" ] || continue

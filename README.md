@@ -153,7 +153,6 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 ## 上游参考
 
 - 驱动仓库：[nvdriver/nvdriver](https://github.com/nvdriver/nvdriver)（MIT，Rust，`nvidia_rs.ko`）
-- Blackwell / R620 profile：[PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)（作者 CodingHoo；PR 目前仍 open，但 master 已以重构形式原生支持 GB20x on GMCAPI —— 一键脚本会自动检测，仅在没有该支持的旧基线上 cherry-pick 其 3 个提交）
 - 5060 设备表缺口与 sanctioned process：[issue #1764](https://github.com/nvdriver/nvdriver/issues/1764)（本人所提，已关闭）
 - 5060 post-580 overlay PR：[PR #1891](https://github.com/nvdriver/nvdriver/pull/1891)（本人提交，2026-12-18 已合并进 master）
 - P2P 指南：[Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)
@@ -163,7 +162,7 @@ sudo bash One-line-build-nvdriver-GPU-P2P
 
 本文档由 [CodingHoo](https://github.com/youmeishiStore) 独立整理与编写。本记录的完成大量依托以下项目、作者与社区讨论，在此致谢：
 
-- **nvdriver/nvdriver** — © QuixiAI / Eric Hartford（MIT）。本仓库主体的 clean-room Rust NVIDIA 驱动（`nvidia_rs.ko`）；Blackwell / GB20x（R620 620.85.02）支持源自本仓库提交的 [PR #2055](https://github.com/nvdriver/nvdriver/pull/2055)，让两张卡得以点亮（PR 仍 open；master 现已原生支持该支持）。
+- **nvdriver/nvdriver** — © QuixiAI / Eric Hartford（MIT）。本仓库主体的 clean-room Rust NVIDIA 驱动（`nvidia_rs.ko`）；Blackwell / GB20x（R620 620.85.02）支持已包含在 master。
 - **aikitoria** — [patch-libcuda-p2p.py](https://github.com/aikitoria/open-gpu-kernel-modules/blob/1650e67d6798b88b5184099716002356ea450c9c/patch-libcuda-p2p.py)，击穿 libcuda「跨架构拒绝」、让 P2P 得以开通的关键补丁（该仓库是 NVIDIA open-gpu-kernel-modules 的 fork，上游 MIT 许可）。
 - **Cinderella-Man** — [how-to-enable-p2p-on-nvidia-gpus](https://github.com/Cinderella-Man/how-to-enable-p2p-on-nvidia-gpus)（MIT），P2P 开通指南，本仓库排障路线的主要参考。
 - **NVIDIA** — 原驱动厂商与 [open-gpu-kernel-modules](https://github.com/NVIDIA/open-gpu-kernel-modules) 开源项目；620.85.02 `.run` 安装包（GB20x GSP 固件由其提取）。
