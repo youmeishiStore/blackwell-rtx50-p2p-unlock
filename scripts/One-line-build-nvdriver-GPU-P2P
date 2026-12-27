@@ -664,8 +664,24 @@ if [ -d /etc/dracut.conf.d ] && command -v dracut >/dev/null 2>&1; then
   if [ ! -f "$OMIT_CONF" ]; then
     printf '%s\n' '# nvdriver: keep stock nvidia modules out of the initrd (udev would load them early, before the modprobe blacklist applies)' 'omit_drivers+=" nvidia nvidia-modeset nvidia-uvm nvidia-drm "' > "$OMIT_CONF"
   fi
+  # initrd 里带 nvidia_rs 模块却没带 GSP 固件时，开机早期（initrd 阶段）GPU bringup 会报
+  # "Direct firmware load for nvidia/<ver>/gsp_ga10x.bin failed"。把当前用户态版本对应的
+  # 固件一并装进 initrd（配置里已有的不重复加）。
+  FW_ADD=""
+  for f in \
+    "/lib/firmware/nvidia/gb202/gsp/bootloader-$NV_VER.bin" \
+    "/lib/firmware/nvidia/gb202/gsp/fmc-$NV_VER.bin" \
+    "/lib/firmware/nvidia/$NV_VER/gsp_ga10x.bin" \
+    "/lib/firmware/nvidia/$NV_VER/ucodes_ga10x.bin"; do
+    [ -f "$f" ] || continue
+    grep -qF "$f" "$OMIT_CONF" 2>/dev/null || FW_ADD="$FW_ADD $f"
+  done
+  if [ -n "$FW_ADD" ]; then
+    printf 'install_items+="%s "\n' "$FW_ADD" >> "$OMIT_CONF"
+    log "initrd 固件已加入: $FW_ADD"
+  fi
   if dracut -f >>"$LOG" 2>&1; then
-    log "initrd 已重建（已排除 stock nvidia 模块）✓"
+    log "initrd 已重建（已排除 stock nvidia 模块，含 GSP 固件）✓"
   else
     log "警告: dracut -f 失败（见日志）：重启前请手动重建 initrd，否则 stock nvidia 可能从 initrd 抢先加载"
   fi
